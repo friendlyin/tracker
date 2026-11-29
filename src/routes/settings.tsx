@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { z } from "zod";
 import { resetVariants, setDevMode, useDevState } from "../dev/variants";
 import { NotificationsSection } from "../features/NotificationsSection";
 import { useMe, useUpdateMe } from "../features/profile";
@@ -9,9 +10,14 @@ import { Row, SectionLabel } from "../ui/Row";
 import { Screen } from "../ui/Screen";
 import { Toggle } from "../ui/Toggle";
 
-export const Route = createFileRoute("/settings")({ component: Settings });
+export const Route = createFileRoute("/settings")({
+  // The result of connecting WHOOP (its callback returns here).
+  validateSearch: z.object({ whoop: z.enum(["connected", "cancelled", "failed"]).optional() }),
+  component: Settings,
+});
 
 function Settings() {
+  const { whoop } = Route.useSearch();
   const me = useMe();
   const update = useUpdateMe();
   const dev = useDevState();
@@ -65,7 +71,7 @@ function Settings() {
       </Row>
 
       <NotificationsSection />
-      <WhoopSection />
+      <WhoopSection result={whoop} />
 
       <SectionLabel>Development</SectionLabel>
       <Row>

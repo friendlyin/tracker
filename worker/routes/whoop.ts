@@ -37,11 +37,21 @@ export const whoopRoutes = new Hono<AppEnv>()
     "/whoop/callback",
     zValidator(
       "query",
-      z.object({ code: z.string().optional(), state: z.string(), error: z.string().optional() }),
+      z.object({
+        code: z.string().optional(),
+        state: z.string().optional(),
+        error: z.string().optional(),
+        error_hint: z.string().optional(),
+      }),
     ),
     async (c) => {
       const cfg = whoopConfig(c.env);
-      const { code, state, error } = c.req.valid("query");
+      const { code, state = "", error, error_hint } = c.req.valid("query");
+      // WHOOP refused (e.g. a scope the WHOOP app doesn't allow) or the user declined.
+      if (error) {
+        console.warn("whoop connect refused:", error, error_hint ?? "");
+        return back(c, error === "access_denied" ? "cancelled" : "failed");
+      }
       const owner = await c.env.OAUTH_KV.get(stateKey(state));
       await c.env.OAUTH_KV.delete(stateKey(state));
       if (!cfg || owner !== c.var.user.id) return back(c, "failed");

@@ -3,7 +3,7 @@ import { Row, SectionLabel } from "../../ui/Row";
 import { connectWhoop, useWhoopDisconnect, useWhoopStatus } from "./api";
 
 /** Settings → WHOOP: connect or disconnect. Hidden when the deployment has no WHOOP app. */
-export function WhoopSection() {
+export function WhoopSection({ result }: { result?: "connected" | "cancelled" | "failed" }) {
   const { data: s } = useWhoopStatus();
   const disconnect = useWhoopDisconnect();
   if (!s?.configured) return null;
@@ -32,6 +32,9 @@ export function WhoopSection() {
           >
             Connect
           </button>
+          {result === "failed" && (
+            <span className="ml-auto text-[13px] text-warn">Connection failed</span>
+          )}
         </Row>
       )}
     </>
