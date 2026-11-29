@@ -20,7 +20,7 @@ function ScoreSettingsScreen() {
   };
 
   return (
-    <Screen back="/score" title="Week">
+    <Screen tone="week" back="/score" title="Week">
       {s && (
         <>
           <SectionLabel>Weight</SectionLabel>

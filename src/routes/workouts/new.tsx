@@ -18,6 +18,7 @@ function NewExercise() {
 
   return (
     <Screen
+      tone="workouts"
       back={group ? "/workouts/group/$group" : "/workouts"}
       backParams={group ? { group } : undefined}
     >

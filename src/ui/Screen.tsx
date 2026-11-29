@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cx } from "./cx";
 import { BackIcon } from "./icons";
 import { SyncState } from "./SyncState";
+import { type Tone, useTone } from "./tone";
 
 interface ScreenProps {
   title?: ReactNode;
@@ -12,11 +13,14 @@ interface ScreenProps {
   children: ReactNode;
   /** Fixed bar at the bottom (primary action in thumb reach). */
   footer?: ReactNode;
+  /** The feature whose color the screen's progress and charts take (color theme). */
+  tone?: Tone;
 }
 
-export function Screen({ title, back, backParams, right, children, footer }: ScreenProps) {
+export function Screen({ title, back, backParams, right, children, footer, tone }: ScreenProps) {
+  const style = useTone(tone);
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col" style={style}>
       <header className="pt-safe sticky top-0 z-10 flex h-[calc(56px+max(env(safe-area-inset-top),12px))] items-center gap-1 bg-paper px-2">
         {back ? (
           <Link

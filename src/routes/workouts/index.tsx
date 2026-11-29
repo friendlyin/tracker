@@ -39,6 +39,7 @@ function Workouts() {
 
   return (
     <Screen
+      tone="workouts"
       back="/"
       title="Workouts"
       right={

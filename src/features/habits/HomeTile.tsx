@@ -47,7 +47,7 @@ export function HabitsTile({ className }: { className: string }) {
   const t = useHabitsToday();
   return (
     <Link to="/habits" className={cx(className, "active:opacity-70")}>
-      <div className="text-[15px] font-medium">Habits</div>
+      <div className="text-[15px] font-medium text-accent">Habits</div>
       {t ? <Body t={t} /> : "–"}
     </Link>
   );

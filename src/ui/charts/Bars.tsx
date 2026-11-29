@@ -90,7 +90,7 @@ export function Bars({
                 y={y(v)}
                 height={height - y(v)}
                 className={cx(
-                  short ? "fill-ink-3" : "fill-ink",
+                  short ? "fill-accent-faint" : "fill-accent",
                   sel !== null && sel !== i && "opacity-35",
                 )}
               />

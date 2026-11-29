@@ -64,8 +64,73 @@ function SplitBar({ g }: { g: GroupPlan }) {
   );
 }
 
+/**
+ * The week's groups by what today asks: today's sets first (most left first), then the groups still
+ * open for later this week, then the finished ones. Only a group at risk is orange.
+ */
+function PlanList({ groups }: Props) {
+  const todayList = groups
+    .filter((g) => g.status !== "done" && g.leftToday > 0)
+    .sort((a, b) => b.leftToday - a.leftToday);
+  const later = groups.filter((g) => g.status !== "done" && g.leftToday === 0);
+  const done = groups.filter((g) => g.status === "done");
+  const section = (label: string | null, list: GroupPlan[]) =>
+    list.length > 0 && (
+      <section key={label ?? "today"}>
+        {label && <div className="mt-6 mb-1 text-[13px] font-medium text-ink-3">{label}</div>}
+        {list.map((g) => (
+          <GroupLink key={g.group} g={g} className="border-b border-line py-2.5">
+            <div className="flex items-baseline gap-2">
+              <span
+                className={cx(
+                  "min-w-0 flex-1 truncate text-[17px]",
+                  g.status === "done" && "text-ink-2",
+                )}
+              >
+                {GROUP_LABELS[g.group]}
+              </span>
+              <span className="num text-[13px] text-ink-2">
+                {fmtSets(g.done)}/{g.target}
+              </span>
+              <span className="w-12 text-right">
+                {g.status === "done" ? (
+                  <CheckIcon className="ml-auto size-5 text-ok" />
+                ) : g.leftToday > 0 ? (
+                  <span
+                    className={cx(
+                      "num text-[20px] font-semibold",
+                      g.status === "at_risk" && "text-warn",
+                    )}
+                  >
+                    +{g.leftToday}
+                  </span>
+                ) : (
+                  <span className="num text-[15px] text-ink-3">{fmtSets(g.remaining)}</span>
+                )}
+              </span>
+            </div>
+            <SplitBar g={g} />
+          </GroupLink>
+        ))}
+      </section>
+    );
+  return (
+    <div>
+      {section(null, todayList)}
+      {section("Later this week", later)}
+      {section("Done", done)}
+    </div>
+  );
+}
+
+/** Variant `workouts.budget`: the grid of cells (as built) or the plan list grouped by today. */
+export function BudgetList(props: Props) {
+  const layout = useVariant("workouts.budget", { grid: "grid", plan: "plan" } as const);
+  return layout === "plan" ? <PlanList {...props} /> : <BudgetGrid {...props} />;
+}
+
 /** Weekly budget as two columns of compact cells, one per muscle group. */
-export function BudgetList({ groups }: Props) {
+function BudgetGrid({ groups }: Props) {
   const marker = useVariant<Marker>("workouts.today", {
     dot: "dot",
     outline: "outline",

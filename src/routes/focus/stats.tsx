@@ -1,8 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import type { SessionKind } from "../../../shared/focus/schemas";
+import type { Period } from "../../../shared/metrics/periods";
 import { METRICS, type MetricDef } from "../../../shared/metrics/registry";
 import { bucketValues, periodValue } from "../../../shared/metrics/series";
+import type { MetricBucketRow } from "../../../shared/metrics/types";
 import { useFocusSettings } from "../../features/focus/api";
+import { KIND_LABEL } from "../../features/focus/Summary";
+import { KindMark, kindColor } from "../../features/focus/Timeline";
 import { useMetrics } from "../../features/stats/api";
+import { useStatsDensity } from "../../features/stats/density";
 import { MetricSection } from "../../features/stats/MetricSection";
 import { StatsScreen } from "../../features/stats/PeriodBar";
 import { usePeriod } from "../../features/stats/period";
@@ -39,6 +45,69 @@ const SLEEP = ["", "Bad", "OK", "Good"];
 const fmtHours = (min: number) =>
   `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
+/** Compact: time by kind on one bar in the kinds' colors, then the moderate tags in one line. */
+function KindSplit({
+  rows,
+  p,
+  today,
+  tags,
+}: {
+  rows: MetricBucketRow[];
+  p: Period;
+  today: string;
+  tags: string[];
+}) {
+  const kinds: [SessionKind, MetricDef][] = [
+    ["deep", M.focusDeep],
+    ["moderate", M.focusModerate],
+    ["call", M.focusCall],
+    ["unfocus", M.focusUnfocus],
+    ["relax", M.focusRelax],
+    ["nap", M.focusNap],
+  ];
+  const parts = kinds
+    .map(([kind, def]) => ({ kind, min: periodValue(rows, def, p, { today }) ?? 0 }))
+    .filter((x) => x.min > 0);
+  const total = parts.reduce((n, x) => n + x.min, 0);
+  if (total === 0) return null;
+  const tagLine = tags
+    .map((t) => ({
+      t: t || "–",
+      min: periodValue(rows, M.focusModerate, p, { today, dimension: t }) ?? 0,
+    }))
+    .filter((x) => x.min > 0)
+    .sort((a, b) => b.min - a.min);
+  return (
+    <section className="mt-2">
+      <SectionLabel>Time by kind · a day</SectionLabel>
+      <div className="flex h-3 gap-px" aria-hidden>
+        {parts.map((x) => (
+          <span
+            key={x.kind}
+            style={{ width: `${(x.min / total) * 100}%`, background: kindColor(x.kind) }}
+          />
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-x-2 gap-y-3">
+        {parts.map((x) => (
+          <div key={x.kind}>
+            <div className="num text-[17px] font-semibold">{fmtHours(x.min)}</div>
+            <div className="flex items-center gap-1.5 text-[12px] text-ink-2">
+              <KindMark kind={x.kind} />
+              {KIND_LABEL[x.kind]}
+            </div>
+          </div>
+        ))}
+      </div>
+      {tagLine.length > 0 && (
+        <div className="num mt-3 text-[13px] text-ink-2">
+          {tagLine.map((x) => `${x.t} ${fmtHours(x.min)}`).join(" · ")}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function FocusStats() {
   const { period: p, today } = usePeriod();
   const rows = useMetrics(IDS, p).data?.rows ?? [];
@@ -55,9 +124,15 @@ function FocusStats() {
     ...new Set(rows.filter((r) => r.metric === M.focusModerate.id).map((r) => r.dimension)),
   ];
   const sleep = bucketValues(rows, M.sleepQuality, p, { today });
+  const compact = useStatsDensity() === "compact";
+  const lowRows: [MetricDef, number | undefined][] = [
+    [M.focusLowSuggest, thresholds?.suggest],
+    [M.focusLowRecommend, thresholds?.recommend],
+    [M.focusLowUrgent, thresholds?.urgent],
+  ];
 
   return (
-    <StatsScreen back="/focus" title="Focus">
+    <StatsScreen tone="focus" back="/focus" title="Focus">
       <MetricSection def={M.focusDeep} rows={rows} p={p} today={today} unit="h" format={fmtHours}>
         <div className="mt-2 flex justify-between text-[13px] text-ink-2">
           <span>Sessions</span>
@@ -75,6 +150,7 @@ function FocusStats() {
       <section className="mt-2">
         <SectionLabel>{M.focusMinEnergy.label}</SectionLabel>
         <Line
+          height={compact ? 80 : 140}
           series={[{ id: "low", tone: "ink", dots: true, points: lowPoints }]}
           guides={thresholds ? [thresholds.suggest, thresholds.recommend, thresholds.urgent] : []}
           domain={[0, 100]}
@@ -90,29 +166,40 @@ function FocusStats() {
               : null;
           }}
         />
-        <div className="mt-3">
-          {(
-            [
-              [M.focusLowSuggest, thresholds?.suggest],
-              [M.focusLowRecommend, thresholds?.recommend],
-              [M.focusLowUrgent, thresholds?.urgent],
-            ] as [MetricDef, number | undefined][]
-          ).map(([def, level]) => {
-            const v = avg(def);
-            return (
-              <Row key={def.id}>
-                <span className="num flex-1 text-[15px] text-ink-2">≤ {level ?? ""}</span>
-                <span className="num text-[15px]">
-                  {v === null ? "–" : fmtHours(v)}
-                  <span className="text-ink-2"> h a day</span>
-                </span>
-              </Row>
-            );
-          })}
-        </div>
+        {compact ? (
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {lowRows.map(([def, level]) => {
+              const v = avg(def);
+              return (
+                <div key={def.id}>
+                  <div className="num text-[17px] font-semibold">
+                    {v === null ? "–" : fmtHours(v)}
+                  </div>
+                  <div className="num text-[12px] text-ink-2">≤ {level ?? ""} · h a day</div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-3">
+            {lowRows.map(([def, level]) => {
+              const v = avg(def);
+              return (
+                <Row key={def.id}>
+                  <span className="num flex-1 text-[15px] text-ink-2">≤ {level ?? ""}</span>
+                  <span className="num text-[15px]">
+                    {v === null ? "–" : fmtHours(v)}
+                    <span className="text-ink-2"> h a day</span>
+                  </span>
+                </Row>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {tags.length > 0 && (
+      {compact && <KindSplit rows={rows} p={p} today={today} tags={tags} />}
+      {!compact && tags.length > 0 && (
         <section className="mt-2">
           <SectionLabel>{M.focusModerate.label}</SectionLabel>
           {tags.map((t) => (

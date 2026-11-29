@@ -4,11 +4,11 @@ import { cx } from "../cx";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** Ink at increasing strength over the surface; 0 stays the plain surface. */
+/** The accent at increasing strength over the surface; 0 stays the plain surface. */
 const shade = (level: number) =>
   level <= 0
     ? "var(--color-surface)"
-    : `color-mix(in oklab, var(--color-ink) ${[0, 30, 55, 80, 100][level]}%, var(--color-surface))`;
+    : `color-mix(in oklab, var(--accent) ${[0, 30, 55, 80, 100][level]}%, var(--color-surface))`;
 
 /**
  * A calendar of the days from `from`: rows are weeks (Monday first), each day shaded by its value.

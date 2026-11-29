@@ -14,7 +14,7 @@ function WorkoutSettingsScreen() {
   const s = data?.settings;
 
   return (
-    <Screen back="/workouts" title="Workout settings">
+    <Screen tone="workouts" back="/workouts" title="Workout settings">
       {s && (
         <>
           <SectionLabel>Workouts per week</SectionLabel>

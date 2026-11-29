@@ -476,6 +476,7 @@ function HabitsScreen() {
 
   return (
     <Screen
+      tone="habits"
       back="/"
       title="Habits"
       right={

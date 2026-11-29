@@ -413,6 +413,7 @@ function HabitSettings() {
 
   return (
     <Screen
+      tone="habits"
       back="/habits"
       title="Habits"
       footer={

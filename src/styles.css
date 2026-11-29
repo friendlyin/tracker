@@ -4,6 +4,8 @@
  * Design tokens. Flat and neutral: ink on paper, one accent for progress, one warning color for
  * urgency/risk, green only for "done". No gradients, shadows or blur (see CLAUDE.md).
  * Habits carry an identity color from a small muted palette (--h-*), used through --hc.
+ * With the color theme (variant `theme.color`), each feature's screens and tiles set --accent to
+ * the feature's color (--f-*). Focus session kinds have colors too (--k-*: drains warm, rest cool).
  */
 :root {
   --paper: #fafaf8;
@@ -51,6 +53,23 @@
   }
 }
 
+/* Feature and focus-kind colors, from the habit palette (resolved per theme). */
+:root {
+  --f-workouts: var(--h-blue);
+  --f-nutrition: var(--h-ochre);
+  --f-water: var(--h-teal);
+  --f-focus: var(--h-rose);
+  --f-habits: var(--h-olive);
+  --f-week: var(--ink);
+  --k-deep: var(--h-rose);
+  --k-moderate: color-mix(in oklab, var(--h-rose) 45%, var(--surface));
+  --k-call: var(--h-brick);
+  --k-unfocus: color-mix(in oklab, var(--h-teal) 45%, var(--surface));
+  --k-relax: var(--h-teal);
+  --k-nap: var(--h-olive);
+  --k-other: var(--ink-3);
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-surface: var(--surface);
@@ -59,6 +78,8 @@
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  /* Below-target bars: the accent faded toward the paper (ink-3 in the mono theme). */
+  --color-accent-faint: color-mix(in oklab, var(--accent) 40%, var(--paper));
   --color-warn: var(--warn);
   --color-ok: var(--ok);
   --color-on-ink: var(--on-ink);

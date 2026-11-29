@@ -16,6 +16,7 @@ import { usePeriod } from "../features/stats/period";
 import { fmtAxis, fmtBucket, fmtInt, fmtNum, fmtSets } from "../lib/format";
 import { niceMax, useScrub } from "../ui/charts/scrub";
 import { cx } from "../ui/cx";
+import { type Tone, useToneOf } from "../ui/tone";
 
 export const Route = createFileRoute("/stats")({ component: Overview });
 
@@ -34,11 +35,13 @@ interface Feature {
   total?: boolean;
   /** Shown only when the period has data (WHOOP is optional). */
   optional?: boolean;
+  tone: Tone;
 }
 
 const FEATURES: Feature[] = [
   {
     key: "sets",
+    tone: "workouts",
     label: "Sets",
     def: M.workingSets,
     to: "/workouts/stats",
@@ -46,9 +49,18 @@ const FEATURES: Feature[] = [
     format: fmtSets,
     total: true,
   },
-  { key: "kcal", label: "kcal", def: M.kcal, to: "/nutrition/stats", unit: "", format: fmtInt },
+  {
+    key: "kcal",
+    tone: "nutrition",
+    label: "kcal",
+    def: M.kcal,
+    to: "/nutrition/stats",
+    unit: "",
+    format: fmtInt,
+  },
   {
     key: "protein",
+    tone: "nutrition",
     label: "Protein",
     def: M.protein,
     to: "/nutrition/stats",
@@ -57,6 +69,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: "water",
+    tone: "water",
     label: "Water",
     def: M.waterIntake,
     to: "/water/stats",
@@ -65,6 +78,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: "focus",
+    tone: "focus",
     label: "Deep focus",
     def: M.focusDeep,
     to: "/focus/stats",
@@ -73,6 +87,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: "habits",
+    tone: "habits",
     label: "Habits",
     def: M.habitsAttainment,
     to: "/habits/stats",
@@ -81,6 +96,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: "recovery",
+    tone: "focus",
     label: "Recovery",
     def: M.whoopRecovery,
     to: "/focus/stats",
@@ -90,6 +106,7 @@ const FEATURES: Feature[] = [
   },
   {
     key: "sleep",
+    tone: "focus",
     label: "Sleep",
     def: M.sleepQuality,
     to: "/focus/stats",
@@ -159,6 +176,7 @@ function Shared({
   const n = p.buckets.length;
   const scrub = useScrub((f) => Math.min(n - 1, Math.floor(f * n)));
   const sel = scrub.selected;
+  const toneOf = useToneOf();
   return (
     <div className="mt-2">
       <div className="flex h-11 items-center justify-between">
@@ -183,6 +201,7 @@ function Shared({
               <Link
                 key={s.key}
                 to={s.to}
+                style={toneOf(s.tone)}
                 className="flex h-14 flex-col justify-center active:opacity-60"
               >
                 <span className="text-[13px] text-ink-2">{s.label}</span>
@@ -196,7 +215,7 @@ function Shared({
         </div>
         <div className="min-w-0 flex-1" {...scrub.handlers}>
           {list.map((s) => (
-            <div key={s.key} className="flex h-14 items-center">
+            <div key={s.key} className="flex h-14 items-center" style={toneOf(s.tone)}>
               {cell(s, sel)}
             </div>
           ))}
@@ -240,7 +259,7 @@ function MiniBars({ s, sel }: { s: Strip; sel: number | null }) {
             y={H - h}
             height={h}
             className={cx(
-              meets(s, i) === false ? "fill-ink-3" : "fill-ink",
+              meets(s, i) === false ? "fill-accent-faint" : "fill-accent",
               sel !== null && sel !== i && "opacity-35",
             )}
           />
@@ -275,7 +294,7 @@ function Matrix(props: LayoutProps) {
                   className={cx("flex-1 rounded-[2px]", sel !== null && sel !== i && "opacity-35")}
                   style={{
                     background: pct
-                      ? `color-mix(in oklab, var(--color-ink) ${pct}%, var(--color-surface))`
+                      ? `color-mix(in oklab, var(--accent) ${pct}%, var(--color-surface))`
                       : "var(--color-surface)",
                   }}
                 />
@@ -290,10 +309,16 @@ function Matrix(props: LayoutProps) {
 
 /** Variant C: one card per feature, two per row; a card opens the feature's stats. */
 function Cards({ list }: LayoutProps) {
+  const toneOf = useToneOf();
   return (
     <div className="mt-3 grid grid-cols-2 gap-2">
       {list.map((s) => (
-        <Link key={s.key} to={s.to} className="rounded-md bg-surface p-3 active:opacity-70">
+        <Link
+          key={s.key}
+          to={s.to}
+          style={toneOf(s.tone)}
+          className="rounded-md bg-surface p-3 active:opacity-70"
+        >
           <div className="text-[13px] text-ink-2">{s.label}</div>
           <div className="num mt-1 text-[22px] leading-tight font-semibold">
             {s.value == null ? "–" : s.format(s.value)}

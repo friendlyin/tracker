@@ -134,6 +134,7 @@ function WaterScreen() {
 
   return (
     <Screen
+      tone="water"
       back="/"
       title="Water"
       right={

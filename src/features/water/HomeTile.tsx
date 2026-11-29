@@ -43,7 +43,7 @@ export function WaterTile({ className }: { className: string }) {
         className="absolute inset-0 rounded-md active:bg-ink/5"
       />
       <div className="pointer-events-none flex items-center justify-between">
-        <span className="text-[15px] font-medium">Water</span>
+        <span className={cx("text-[15px] font-medium", !urgent && "text-accent")}>Water</span>
         <button
           type="button"
           onClick={() => drink.log(quick)}

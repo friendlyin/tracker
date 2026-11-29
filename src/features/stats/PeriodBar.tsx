@@ -6,6 +6,7 @@ import { cx } from "../../ui/cx";
 import { ChevronIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
 import { Segmented } from "../../ui/Segmented";
+import type { Tone } from "../../ui/tone";
 import { usePeriod } from "./period";
 
 const KINDS: { value: PeriodKind; label: string }[] = [
@@ -53,6 +54,7 @@ export function StatsScreen(props: {
   back: LinkProps["to"];
   backParams?: LinkProps["params"];
   right?: ReactNode;
+  tone?: Tone;
   children: ReactNode;
 }) {
   const { children, ...screen } = props;

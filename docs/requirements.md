@@ -29,6 +29,7 @@ a weekly score, WHOOP, mood.
 | 13 | Weekly score | ✅ |
 | 14 | WHOOP | ✅ |
 | 15 | Design picks, habit identity and a clearer habits screen | ✅ |
+| 16 | Screen review: color, focus, week, stats, day, workouts options | ✅ |
 
 Until iteration 6 everything runs locally (`pnpm dev`, local D1, dev user). The phone can open the dev
 server over the home network for testing (`pnpm dev --host`), but the PWA is installed for real only
@@ -1059,6 +1060,29 @@ and habits looked alike. It now shows only what each habit needs that day.
 **MCP:** `create_habit` / `update_habit` / `list_habits` carry `color` and `icon`.
 `get_habits_day` counts a weekly total as due on the week's last day until it is reached.
 
+## Iteration 16: Screen review: options for color, focus, week, stats, day and workouts ✅
+
+A review of the other screens in the spirit of iteration 15: lead with what matters now, fold what
+doesn't, tell things apart by color. Every change is a new variant next to the screen as it was
+(the first option, still the default), for the maintainer to compare on the phone.
+
+| Variant | Options | What the new option changes |
+|---|---|---|
+| `theme.color` | **mono**, **color** | Each feature has a color (workouts blue, nutrition ochre, water teal, focus rose, habits olive; the week stays ink). Its screens, home tile name and bar, Overview row and charts take it (`--accent` per screen, `src/ui/tone.ts`). Warnings stay orange, done stays green. |
+| `focus.layout` | **stack**, **timeline** | The night folds into one line (`Sleep good · woke 06:40 · recovery 72`) that opens its controls; energy as a curve since waking with the day's sessions under it in their kinds' colors (drains warm, rest cool); minutes only for the kinds that happened; a color mark per session. |
+| `score.layout` | **list**, **gains**, **tiles** | `gains`: the points on one bar split by block in their colors, with the level marks and "430 to level 2"; blocks ordered by the points they can still add. `tiles`: one tile per block. |
+| `stats.section` | **tall**, **compact** | Every stats screen: 60px charts, no chart for fewer than 3 data points. Focus stats: the time below each threshold in one row; time by kind on one colored bar with the moderate tags in one line. |
+| `habits.stats` | **calendars**, **matrix** | Calendars now take each habit's color. `matrix`: one row per habit (mark, %, streak/best) with a cell per day (per week or month in longer periods); a weekly habit's cell spans its week. |
+| `day.layout` | **list**, **summary** | Only the features with data, each with a stripe in its color and bars against the targets; the rest named in one line. |
+| `workouts.budget` | **grid**, **plan** | Groups by what today asks (today's sets, later this week, done) like habits; orange only on a group at risk, no outlines. |
+
+Still open from before: `workouts.today`, `workouts.rest`, `stats.progress`, `overview.layout`,
+`habits.list`, `habits.week`, `focus.goal`.
+
+Implementation notes: feature and focus-kind colors are tokens in `src/styles.css` (`--f-*`, `--k-*`)
+built from the habit palette. Charts draw in the accent (ink in mono, so the mono look is unchanged).
+The habit stats DTO carries each habit's color and icon.
+
 ## Backlog
 
 - Workout program modes: upper/lower split, focus on chosen groups.
@@ -1124,3 +1148,4 @@ and habits looked alike. It now shows only what each habit needs that day.
 | 2026-11-29 | WHOOP syncs on demand (a home button, or Claude), not by cron or webhooks yet. WHOOP sets the real wake and bed time per day (the day schedule gets per-date overrides) and, through recovery, the day's start energy; a manual sleep tap overrides recovery. Tokens are encrypted in D1 with a secret key. |
 | 2026-11-29 | Recovery bands for sleep quality: below 60 % bad, 60–84 % ok, 85 % and up good (instead of WHOOP's 33 / 66 colours). |
 | 2026-11-29 | Design picks: sync state icon, home Overview icon, stats period on top, habits tile count, habits day pager, score tile number. Habits get a color and an icon; the habits screen groups habits into today / this week / done and hides the rest. |
+| 2026-11-29 | Screen review options (iteration 16): feature colors, focus timeline, week gains/tiles, compact stats, habit matrix, day summary, workouts plan; the original screens stay as the default options. |

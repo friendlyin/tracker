@@ -30,6 +30,7 @@ function History() {
 
   return (
     <Screen
+      tone="workouts"
       back="/workouts"
       title={w ? fmtDay(w.localDate) : ""}
       right={

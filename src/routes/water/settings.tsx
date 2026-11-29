@@ -14,7 +14,7 @@ function WaterSettingsScreen() {
   const set = (patch: WaterSettingsPatch) => update.mutate(patch);
 
   return (
-    <Screen back="/water" title="Water">
+    <Screen tone="water" back="/water" title="Water">
       {s && (
         <>
           <SectionLabel>Daily target</SectionLabel>

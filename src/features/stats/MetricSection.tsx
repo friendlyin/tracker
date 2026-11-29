@@ -5,7 +5,9 @@ import { bucketValues, onTarget, periodValue, targetValues } from "../../../shar
 import type { MetricBucketRow } from "../../../shared/metrics/types";
 import { fmtAxis, fmtBucket } from "../../lib/format";
 import { Bars } from "../../ui/charts/Bars";
+import { cx } from "../../ui/cx";
 import { SectionLabel } from "../../ui/Row";
+import { chartable, useStatsDensity } from "./density";
 
 /**
  * One metric over the period: its daily average (or total), the target, days on target and a bar
@@ -43,12 +45,16 @@ export function MetricSection({
   const lastTarget = targets?.filter((t) => t !== null).at(-1) ?? null;
   const days = hasTarget && p.bucket === "day" && targets ? onTarget(def, values, targets) : null;
   const better = def.better === "none" ? "lower" : def.better;
+  const compact = useStatsDensity() === "compact";
+  const chart = !compact || chartable(values);
 
   return (
     <section className="mt-2">
       <SectionLabel>{label}</SectionLabel>
       <div className="flex items-baseline gap-1.5">
-        <span className="num text-[28px] leading-none font-semibold">
+        <span
+          className={cx("num leading-none font-semibold", compact ? "text-[22px]" : "text-[28px]")}
+        >
           {value === null ? "–" : format(value)}
         </span>
         <span className="num text-[15px] text-ink-2">
@@ -62,29 +68,32 @@ export function MetricSection({
           </span>
         )}
       </div>
-      <div className="mt-3">
-        <Bars
-          values={values}
-          targets={hasTarget ? targets : undefined}
-          better={better}
-          format={format}
-          axis={[
-            fmtAxis(p.buckets[0] as string, p.bucket),
-            fmtAxis(p.buckets.at(-1) as string, p.bucket),
-          ]}
-          readout={(i) => {
-            if (i === null) return null;
-            const v = values[i];
-            const t = targets?.[i];
-            const when = fmtBucket(p.buckets[i] as string, p.bucket);
-            if (v === null || v === undefined) return `${when} · –`;
-            return `${when} · ${format(v)}${hasTarget && t != null ? ` / ${format(t)}` : ""} ${unit}`;
-          }}
-          onOpen={
-            onOpenDay && p.bucket === "day" ? (i) => onOpenDay(p.buckets[i] as string) : undefined
-          }
-        />
-      </div>
+      {chart && (
+        <div className={compact ? "mt-1" : "mt-3"}>
+          <Bars
+            height={compact ? 60 : 120}
+            values={values}
+            targets={hasTarget ? targets : undefined}
+            better={better}
+            format={format}
+            axis={[
+              fmtAxis(p.buckets[0] as string, p.bucket),
+              fmtAxis(p.buckets.at(-1) as string, p.bucket),
+            ]}
+            readout={(i) => {
+              if (i === null) return null;
+              const v = values[i];
+              const t = targets?.[i];
+              const when = fmtBucket(p.buckets[i] as string, p.bucket);
+              if (v === null || v === undefined) return `${when} · –`;
+              return `${when} · ${format(v)}${hasTarget && t != null ? ` / ${format(t)}` : ""} ${unit}`;
+            }}
+            onOpen={
+              onOpenDay && p.bucket === "day" ? (i) => onOpenDay(p.buckets[i] as string) : undefined
+            }
+          />
+        </div>
+      )}
       {children}
     </section>
   );

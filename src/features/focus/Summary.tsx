@@ -69,24 +69,26 @@ function Next({ st }: { st: FocusStateDto }) {
 
 type P = { d: FocusInputsDto; st: FocusStateDto };
 
-/** Energy, the forecast, and a 0–100 bar with ticks at the thresholds. */
-export function Summary({ d, st }: P) {
+/** Energy, the forecast, and a 0–100 bar with ticks at the thresholds (`bar`: off when a curve shows it). */
+export function Summary({ d, st, bar = true }: P & { bar?: boolean }) {
   const t = d.settings.thresholds;
   return (
     <div>
       <Energy st={st} />
       <Next st={st} />
-      <div className="relative mt-4">
-        <ProgressBar value={st.energy} max={100} tone={st.state === "ok" ? "accent" : "warn"} />
-        {[t.suggest, t.recommend, t.urgent].map((v) => (
-          <span
-            key={v}
-            className="absolute -top-1 h-3.5 w-px bg-ink-3"
-            style={{ left: `${v}%` }}
-            aria-hidden="true"
-          />
-        ))}
-      </div>
+      {bar && (
+        <div className="relative mt-4">
+          <ProgressBar value={st.energy} max={100} tone={st.state === "ok" ? "accent" : "warn"} />
+          {[t.suggest, t.recommend, t.urgent].map((v) => (
+            <span
+              key={v}
+              className="absolute -top-1 h-3.5 w-px bg-ink-3"
+              style={{ left: `${v}%` }}
+              aria-hidden="true"
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

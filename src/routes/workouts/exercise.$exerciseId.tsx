@@ -107,6 +107,7 @@ function ExerciseScreen() {
 
   return (
     <Screen
+      tone="workouts"
       back="/workouts"
       title={ex?.name}
       right={

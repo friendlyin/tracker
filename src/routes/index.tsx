@@ -15,6 +15,7 @@ import { ChartIcon, CheckIcon, PersonIcon } from "../ui/icons";
 import { ProgressBar } from "../ui/ProgressBar";
 import { IconLink } from "../ui/Screen";
 import { SyncState } from "../ui/SyncState";
+import { type Tone, useToneOf } from "../ui/tone";
 
 export const Route = createFileRoute("/")({ component: Home });
 
@@ -109,7 +110,7 @@ function WidgetShell({
 
 function Label({ w }: { w: Widget }) {
   return (
-    <div className="flex items-center gap-2 text-[15px] font-medium">
+    <div className="flex items-center gap-2 text-[15px] font-medium text-accent">
       {w.label}
       {w.live && <span className="size-2 rounded-full bg-warn" title="in progress" />}
     </div>
@@ -119,30 +120,47 @@ function Label({ w }: { w: Widget }) {
 /** 2-column grid of square tiles. */
 const tileClass = "flex aspect-square flex-col justify-between rounded-md bg-surface p-4";
 
+const TONE: Record<string, Tone> = {
+  workouts: "workouts",
+  nutrition: "nutrition",
+  water: "water",
+  focus: "focus",
+  habits: "habits",
+  score: "week",
+};
+
 function Tiles({ items }: { items: Widget[] }) {
+  const toneOf = useToneOf();
   return (
     <div className="grid grid-cols-2 gap-2">
-      {items.map((w) =>
-        w.tile ? (
-          <w.tile key={w.key} className={tileClass} />
-        ) : (
-          <WidgetShell key={w.key} w={w} className={tileClass}>
-            <Label w={w} />
-            {w.body ? (
-              w.body
-            ) : w.value !== undefined ? (
-              <div>
-                <div className="num text-[40px] leading-none font-semibold">{w.value}</div>
-                <div className="mt-1 text-[13px] text-ink-2">{w.unit}</div>
-                {w.progress && <ProgressBar className="mt-3" {...w.progress} />}
-              </div>
-            ) : (
-              <div className="text-[13px]">soon</div>
-            )}
-          </WidgetShell>
-        ),
-      )}
+      {items.map((w) => (
+        // `contents`: the wrapper only carries the feature's accent down to the tile.
+        <div key={w.key} className="contents" style={toneOf(TONE[w.key] ?? "week")}>
+          <Tile w={w} />
+        </div>
+      ))}
     </div>
+  );
+}
+
+function Tile({ w }: { w: Widget }) {
+  return w.tile ? (
+    <w.tile className={tileClass} />
+  ) : (
+    <WidgetShell w={w} className={tileClass}>
+      <Label w={w} />
+      {w.body ? (
+        w.body
+      ) : w.value !== undefined ? (
+        <div>
+          <div className="num text-[40px] leading-none font-semibold">{w.value}</div>
+          <div className="mt-1 text-[13px] text-ink-2">{w.unit}</div>
+          {w.progress && <ProgressBar className="mt-3" {...w.progress} />}
+        </div>
+      ) : (
+        <div className="text-[13px]">soon</div>
+      )}
+    </WidgetShell>
   );
 }
 

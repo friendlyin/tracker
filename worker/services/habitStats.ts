@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { dayUnit, streaks, type Unit, units, weekUnit } from "../../shared/habits/attainment";
 import { isWeekly, type WeekAmounts } from "../../shared/habits/logic";
+import { colorOf } from "../../shared/habits/look";
 import {
   type HabitColor,
   type HabitIcon,
@@ -176,6 +177,8 @@ export async function getHabitStats(
           {
             id: r.id,
             name: r.name,
+            color: colorOf(habitDto(r)),
+            icon: habitDto(r).icon,
             period: r.period,
             archived: r.archivedAt !== null,
             due: inRange.length,

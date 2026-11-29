@@ -40,7 +40,7 @@ function WorkoutStats() {
   const plannedSets = settings ? Math.round(weeklySetTarget(settings) * weeks) : null;
 
   return (
-    <StatsScreen back="/workouts" title="Workouts">
+    <StatsScreen tone="workouts" back="/workouts" title="Workouts">
       <div className="mt-2 grid grid-cols-2 gap-4">
         <Big value={String(workouts)} of={plannedWorkouts} unit="workouts" />
         <Big value={fmtSets(sets)} of={plannedSets} unit="sets" />

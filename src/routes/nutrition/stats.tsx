@@ -22,7 +22,7 @@ function NutritionStats() {
   const avg = (def: MetricDef) => periodValue(rows, def, p, { today, mode: "daily" });
 
   return (
-    <StatsScreen back="/nutrition" title="Nutrition">
+    <StatsScreen tone="nutrition" back="/nutrition" title="Nutrition">
       <MetricSection
         def={M.kcal}
         rows={rows}

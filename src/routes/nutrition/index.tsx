@@ -133,6 +133,7 @@ function NutritionScreen() {
 
   return (
     <Screen
+      tone="nutrition"
       back="/"
       title={<span className={cx(date !== today && "text-ink-2")}>{fmtDay(date)}</span>}
       right={

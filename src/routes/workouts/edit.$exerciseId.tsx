@@ -19,7 +19,7 @@ function EditExercise() {
     navigate({ to: "/workouts/exercise/$exerciseId", params: { exerciseId }, replace: true });
 
   return (
-    <Screen back="/workouts/exercise/$exerciseId" backParams={{ exerciseId }}>
+    <Screen tone="workouts" back="/workouts/exercise/$exerciseId" backParams={{ exerciseId }}>
       {ex && (
         <>
           <ExerciseForm

@@ -58,7 +58,7 @@ function Progress() {
   }
 
   return (
-    <StatsScreen back="/workouts/stats" title={ex?.name ?? name ?? ""}>
+    <StatsScreen tone="workouts" back="/workouts/stats" title={ex?.name ?? name ?? ""}>
       {ex?.trend ? (
         <div className="mt-2 flex items-baseline gap-2">
           <span className="num text-[34px] leading-none font-semibold">{fmtNum(ex.trend.end)}</span>

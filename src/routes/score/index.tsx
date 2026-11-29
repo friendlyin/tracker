@@ -3,9 +3,16 @@ import { useState } from "react";
 import type { BlockResult } from "../../../shared/score/model";
 import { blockPoints } from "../../../shared/score/model";
 import { addDays, localDate, weekRange } from "../../../shared/time";
-import { BLOCK_LABEL, useWeekScore, useWeekScores } from "../../features/score/api";
+import { useVariant } from "../../dev/variants";
+import {
+  BLOCK_LABEL,
+  useScoreSettings,
+  useWeekScore,
+  useWeekScores,
+} from "../../features/score/api";
+import { detail, GainsLayout, TilesLayout } from "../../features/score/Layouts";
 import { deviceTimeZone } from "../../lib/api";
-import { fmtAxis, fmtDay, fmtDuration } from "../../lib/format";
+import { fmtAxis, fmtDay } from "../../lib/format";
 import { Bars } from "../../ui/charts/Bars";
 import { cx } from "../../ui/cx";
 import { ChevronIcon, SlidersIcon } from "../../ui/icons";
@@ -17,15 +24,6 @@ export const Route = createFileRoute("/score/")({ component: ScoreScreen });
 
 /** Weeks of history in the chart. */
 const WEEKS = 12;
-
-/** "4/6 days", "34/90", "2/4", "1:30 / 10:00", "75%". */
-function detail(b: BlockResult) {
-  if (b.unit === "%") return `${b.done}%`;
-  if (b.unit === "min")
-    return `${fmtDuration(b.done * 60_000)} / ${fmtDuration(b.target * 60_000)}`;
-  if (b.unit === "days") return `${b.done}/${b.target} days`;
-  return `${b.done}/${b.target}`;
-}
 
 function Block({ b, blocks }: { b: BlockResult; blocks: BlockResult[] }) {
   const pts = blockPoints(b, blocks);
@@ -59,9 +57,18 @@ function ScoreScreen() {
   const mondays = Array.from({ length: WEEKS }, (_, i) => addDays(from, 7 * i));
   const values = mondays.map((m) => history.find((h) => h.weekStart === m)?.points ?? null);
   const shown = week ?? current;
+  // `list`: a row per block; `gains`: the points split by block, blocks by points still to gain;
+  // `tiles`: a tile per block.
+  const layout = useVariant("score.layout", {
+    list: "list",
+    gains: "gains",
+    tiles: "tiles",
+  } as const);
+  const levels = useScoreSettings().data?.levels;
 
   return (
     <Screen
+      tone="week"
       back="/"
       title="Week"
       right={
@@ -92,7 +99,9 @@ function ScoreScreen() {
           <ChevronIcon className="size-5" />
         </button>
       </div>
-      {s && (
+      {s && layout === "gains" && <GainsLayout s={s} levels={levels} />}
+      {s && layout === "tiles" && <TilesLayout s={s} levels={levels} />}
+      {s && layout === "list" && (
         <>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="num text-[52px] leading-none font-semibold">{s.points}</span>

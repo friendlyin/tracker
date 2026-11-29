@@ -74,7 +74,7 @@ function FocusSettingsScreen() {
     n !== null && set(f(n));
 
   return (
-    <Screen back="/focus" title="Focus">
+    <Screen tone="focus" back="/focus" title="Focus">
       {s && (
         <>
           <SectionLabel>Sleep: start / ceiling</SectionLabel>

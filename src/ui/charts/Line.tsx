@@ -100,7 +100,7 @@ export function Line({
               key={s.id}
               className={cx(
                 s.tone === "ink"
-                  ? "stroke-ink"
+                  ? "stroke-accent"
                   : s.tone === "ink-2"
                     ? "stroke-ink-2"
                     : "stroke-ink-3",

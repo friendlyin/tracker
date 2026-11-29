@@ -99,7 +99,13 @@ export function FocusTile({ className }: { className: string }) {
         className="absolute inset-0 rounded-md active:bg-ink/5"
       />
       <div className="pointer-events-none flex items-center justify-between">
-        <span className={cx("text-[15px] font-medium", !urgent && st && energyTone(st.state))}>
+        <span
+          className={cx(
+            "text-[15px] font-medium",
+            !urgent && "text-accent",
+            !urgent && st && energyTone(st.state),
+          )}
+        >
           Focus
         </span>
         {st?.sleep && (

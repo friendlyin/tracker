@@ -21,7 +21,7 @@ function WaterStats() {
   const { period: p, today } = usePeriod();
   const rows = useMetrics(IDS, p).data?.rows ?? [];
   return (
-    <StatsScreen back="/water" title="Water">
+    <StatsScreen tone="water" back="/water" title="Water">
       <MetricSection
         def={M.waterIntake}
         label="Intake"

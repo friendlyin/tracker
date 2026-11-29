@@ -48,6 +48,7 @@ function Group() {
 
   return (
     <Screen
+      tone="workouts"
       back="/workouts"
       title={GROUP_LABELS[group]}
       right={

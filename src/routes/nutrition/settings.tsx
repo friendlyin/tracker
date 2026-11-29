@@ -14,7 +14,7 @@ function NutritionSettingsScreen() {
   const update = useUpdateNutritionSettings();
 
   return (
-    <Screen back="/nutrition" title="Targets">
+    <Screen tone="nutrition" back="/nutrition" title="Targets">
       {s &&
         DAY_TYPES.map((t) => (
           <div key={t}>

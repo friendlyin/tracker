@@ -5,6 +5,7 @@ import { entryEffects, prepLeft } from "../../../shared/focus/model";
 import { type FocusKind, focusKinds, type RestoreKind } from "../../../shared/focus/schemas";
 import { SLEEP_LABEL, type SleepQuality, sleepQualities } from "../../../shared/focus/settings";
 import type { FocusEntryDto, FocusStateDto, SleepDto } from "../../../shared/focus/types";
+import { useVariant } from "../../dev/variants";
 import {
   useDeleteFocus,
   useFocusDay,
@@ -22,6 +23,7 @@ import {
   Totals,
   WeekGoal,
 } from "../../features/focus/Summary";
+import { DayTimeline, KindMark, KindTotals } from "../../features/focus/Timeline";
 import { useHabitNames } from "../../features/habits/api";
 import { TimerClock } from "../../features/timer/Countdown";
 import { LengthPicker, useTimerLength } from "../../features/timer/LengthPicker";
@@ -31,7 +33,7 @@ import { useNow } from "../../lib/useNow";
 import { Button } from "../../ui/Button";
 import { Choices } from "../../ui/Choices";
 import { cx } from "../../ui/cx";
-import { ChartIcon, PlayIcon, PlusIcon, SlidersIcon, StopIcon } from "../../ui/icons";
+import { ChartIcon, ChevronIcon, PlayIcon, PlusIcon, SlidersIcon, StopIcon } from "../../ui/icons";
 import { ProgressBar } from "../../ui/ProgressBar";
 import { IconLink, Screen } from "../../ui/Screen";
 import { Segmented } from "../../ui/Segmented";
@@ -117,6 +119,35 @@ function SleepPicker({ st }: { st: FocusStateDto }) {
   );
 }
 
+/** One line for the night (quality, wake, recovery) that opens its controls; the picker until set. */
+function NightLine({ st, sleep }: { st: FocusStateDto; sleep: SleepDto | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!st.sleep) return <SleepPicker st={st} />;
+  const parts = [
+    sleep?.wakeAt !== undefined && `woke ${fmtTime(sleep.wakeAt)}`,
+    st.recovery !== null && `recovery ${st.recovery}`,
+  ].filter(Boolean);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex h-11 w-full items-center gap-2 text-left text-[15px] text-ink-2 active:opacity-60"
+      >
+        <span className="text-ink">Sleep {SLEEP_LABEL[st.sleep].toLowerCase()}</span>
+        {parts.length > 0 && <span className="num truncate">· {parts.join(" · ")}</span>}
+        <ChevronIcon className="ml-auto size-4 shrink-0 rotate-90" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <div className="pb-2">
+          <SleepPicker st={st} />
+          <Night st={st} sleep={sleep} />
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
 function TagPicker({
   tags,
   value,
@@ -162,10 +193,13 @@ function Entries({
   entries,
   effects,
   onEdit,
+  marks = false,
 }: {
   entries: FocusEntryDto[];
   effects: Map<string, number>;
   onEdit: (e: FocusEntryDto) => void;
+  /** Each session's kind color before its name (timeline layout). */
+  marks?: boolean;
 }) {
   const names = useHabitNames();
   if (entries.length === 0) return null;
@@ -183,7 +217,10 @@ function Entries({
               ? "+"
               : `${fmtTime(e.startedAt)}–${e.endedAt === null ? "" : fmtTime(e.endedAt)}`}
           </span>
-          <span className="flex-1 text-[17px]">{sessionLabel(e, names)}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-[17px]">
+            {marks && <KindMark kind={e.kind} />}
+            <span className="truncate">{sessionLabel(e, names)}</span>
+          </span>
           <Effect value={effects.get(e.id)} />
           {e.minutes === null && e.endedAt === null ? (
             <Elapsed since={e.startedAt} className="text-[15px] text-ink-2" />
@@ -515,6 +552,9 @@ function FocusScreen() {
   const [add, setAdd] = useState(false);
   const [starting, setStarting] = useState(false);
   const [editing, setEditing] = useState<FocusEntryDto | null>(null);
+  // `stack`: every control in view; `timeline`: the night folded into a line, energy as a curve over
+  // the day's sessions in their kinds' colors, only the kinds that happened.
+  const layout = useVariant("focus.layout", { stack: "stack", timeline: "timeline" } as const);
   const tags = d?.settings.tags ?? [];
   // Re-computed with each state tick, so a running timer's change grows.
   // biome-ignore lint/correctness/useExhaustiveDependencies: st is the tick
@@ -528,6 +568,7 @@ function FocusScreen() {
 
   return (
     <Screen
+      tone="focus"
       back="/"
       title="Focus"
       right={
@@ -551,17 +592,35 @@ function FocusScreen() {
               <WeekGoal st={st} />
             </div>
           )}
-          <div className="mt-2">
-            <SleepPicker st={st} />
-            <Night st={st} sleep={d.sleep.find((x) => x.date === st.date)} />
-          </div>
-          <div className="mt-6">
-            <Summary d={d} st={st} />
-          </div>
-          <div className="mt-8">
-            <Totals st={st} />
-          </div>
-          <Entries entries={today} effects={effects} onEdit={setEditing} />
+          {layout === "stack" ? (
+            <>
+              <div className="mt-2">
+                <SleepPicker st={st} />
+                <Night st={st} sleep={d.sleep.find((x) => x.date === st.date)} />
+              </div>
+              <div className="mt-6">
+                <Summary d={d} st={st} />
+              </div>
+              <div className="mt-8">
+                <Totals st={st} />
+              </div>
+              <Entries entries={today} effects={effects} onEdit={setEditing} />
+            </>
+          ) : (
+            <>
+              <NightLine st={st} sleep={d.sleep.find((x) => x.date === st.date)} />
+              <div className="mt-4">
+                <Summary d={d} st={st} bar={false} />
+              </div>
+              <div className="mt-3">
+                <DayTimeline st={st} entries={today} thresholds={d.settings.thresholds} />
+              </div>
+              <div className="mt-6">
+                <KindTotals st={st} />
+              </div>
+              <Entries entries={today} effects={effects} onEdit={setEditing} marks />
+            </>
+          )}
         </>
       )}
       {/* Outside the sticky footer, which would trap the sheets under the header. */}

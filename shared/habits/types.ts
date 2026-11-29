@@ -1,5 +1,5 @@
 import type { LocalDate } from "../time";
-import type { HabitFields } from "./schemas";
+import type { HabitColor, HabitFields } from "./schemas";
 
 export interface HabitDto extends HabitFields {
   id: string;
@@ -42,6 +42,8 @@ export interface HabitStatsDto {
   habits: {
     id: string;
     name: string;
+    color: HabitColor;
+    icon: HabitDto["icon"];
     period: HabitDto["period"];
     archived: boolean;
     /** Units in the period (due days, or weeks), and how much of them was done. */
