@@ -184,9 +184,13 @@ export async function syncWhoop(
   const recOf = new Map(recoveries.flatMap((r) => (r.sleep_id ? [[r.sleep_id, r]] : [])));
   const changed = new Set<string>();
   const metricDays = new Map<string, { metric: string; value: number }[]>();
+  /** One row per day and metric: two cycles can start on the same day (keep the higher value). */
   const put = (date: string, metric: string, value: number | null | undefined) => {
     if (value === null || value === undefined) return;
-    metricDays.set(date, [...(metricDays.get(date) ?? []), { metric, value }]);
+    const rows = metricDays.get(date) ?? [];
+    const same = rows.find((r) => r.metric === metric);
+    if (same) same.value = Math.max(same.value, value);
+    else metricDays.set(date, [...rows, { metric, value }]);
   };
 
   // The nights: wake and bed times, recovery and the sleep quality band.
