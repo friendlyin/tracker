@@ -19,11 +19,20 @@ const IDS = [
   M.focusDeepSessions,
   M.focusModerate,
   M.focusUnfocus,
+  M.focusCall,
+  M.focusRelax,
+  M.focusNap,
+  M.focusGoalSessions,
+  M.focusGoalMin,
   M.focusMinEnergy,
   M.focusLowSuggest,
   M.focusLowRecommend,
   M.focusLowUrgent,
   M.sleepQuality,
+  M.whoopRecovery,
+  M.whoopHrv,
+  M.whoopSleep,
+  M.focusRelaxHrDelta,
 ].map((m) => m.id);
 
 const SLEEP = ["", "Bad", "OK", "Good"];
@@ -53,6 +62,13 @@ function FocusStats() {
         <div className="mt-2 flex justify-between text-[13px] text-ink-2">
           <span>Sessions</span>
           <span className="num">{fmtNum(avg(M.focusDeepSessions) ?? 0)} a day</span>
+        </div>
+        <div className="mt-1 flex justify-between text-[13px] text-ink-2">
+          <span>15+ min</span>
+          <span className="num">
+            {fmtInt(periodValue(rows, M.focusGoalSessions, p, { today, mode: "total" }) ?? 0)} ·{" "}
+            {fmtHours(periodValue(rows, M.focusGoalMin, p, { today, mode: "total" }) ?? 0)} h
+          </span>
         </div>
       </MetricSection>
 
@@ -107,12 +123,15 @@ function FocusStats() {
               </span>
             </Row>
           ))}
-          <Row>
-            <span className="flex-1 text-[15px]">{M.focusUnfocus.label}</span>
-            <span className="num text-[15px]">
-              {fmtHours(periodValue(rows, M.focusUnfocus, p, { today }) ?? 0)}
-            </span>
-          </Row>
+          {[M.focusUnfocus, M.focusRelax, M.focusNap, M.focusCall].map((def) => {
+            const v = periodValue(rows, def, p, { today }) ?? 0;
+            return v > 0 || def === M.focusUnfocus ? (
+              <Row key={def.id}>
+                <span className="flex-1 text-[15px]">{def.label}</span>
+                <span className="num text-[15px]">{fmtHours(v)}</span>
+              </Row>
+            ) : null;
+          })}
         </section>
       )}
 
@@ -137,6 +156,40 @@ function FocusStats() {
           </div>
         )}
       </section>
+      {/* WHOOP, once there is data. */}
+      {rows.some((r) => r.metric === M.whoopRecovery.id) && (
+        <MetricSection
+          def={M.whoopRecovery}
+          rows={rows}
+          p={p}
+          today={today}
+          unit="%"
+          format={fmtInt}
+        />
+      )}
+      {rows.some((r) => r.metric === M.whoopHrv.id) && (
+        <MetricSection def={M.whoopHrv} rows={rows} p={p} today={today} unit="ms" format={fmtInt} />
+      )}
+      {rows.some((r) => r.metric === M.whoopSleep.id) && (
+        <MetricSection
+          def={M.whoopSleep}
+          rows={rows}
+          p={p}
+          today={today}
+          unit="h"
+          format={fmtHours}
+        />
+      )}
+      {rows.some((r) => r.metric === M.focusRelaxHrDelta.id) && (
+        <MetricSection
+          def={M.focusRelaxHrDelta}
+          rows={rows}
+          p={p}
+          today={today}
+          unit="bpm"
+          format={fmtNum}
+        />
+      )}
     </StatsScreen>
   );
 }

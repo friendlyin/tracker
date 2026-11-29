@@ -22,7 +22,7 @@ export interface HabitEntryDto {
   session: boolean;
   /** A timer's countdown length in minutes (null: counts up, or not a timer). */
   targetMin: number | null;
-  source: "app" | "mcp";
+  source: "app" | "mcp" | "whoop";
 }
 
 export interface HabitsDayDto {
@@ -33,4 +33,25 @@ export interface HabitsDayDto {
   entries: HabitEntryDto[];
   /** Progress per habit on the earlier days of the week (Monday to the day before `date`). */
   week: Record<LocalDate, Record<string, number>>;
+}
+
+/** Habit attainment over a period: per habit, Σdone / Σdue of its units, and streaks. */
+export interface HabitStatsDto {
+  from: LocalDate;
+  to: LocalDate;
+  habits: {
+    id: string;
+    name: string;
+    period: HabitDto["period"];
+    archived: boolean;
+    /** Units in the period (due days, or weeks), and how much of them was done. */
+    due: number;
+    done: number;
+    /** done / due (0–1); null with nothing due. */
+    completion: number | null;
+    /** Runs of fully done units (current: up to today; over the last year). */
+    streak: { current: number; best: number };
+    /** Each unit in the period: its day (a weekly habit's Sunday) and share done. */
+    units: { date: LocalDate; done: number }[];
+  }[];
 }

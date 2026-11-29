@@ -3,6 +3,7 @@ import type { FocusInputsDto } from "../../../shared/focus/types";
 import type { CreateHabitInput, UpdateHabitInput } from "../../../shared/habits/schemas";
 import type { HabitDto, HabitEntryDto, HabitsDayDto } from "../../../shared/habits/types";
 import { uuidv7 } from "../../../shared/id";
+import { zonedInstant } from "../../../shared/schedule";
 import { isoInZone } from "../../../shared/time";
 import { api, deviceTimeZone, queueWrite } from "../../lib/api";
 import { fkeys, newEntry, stopAll } from "../focus/api";
@@ -15,15 +16,21 @@ const iso = (t: number) => isoInZone(t, deviceTimeZone());
 
 export const hkeys = {
   all: ["habits"] as const,
-  day: ["habits", "day"] as const,
+  /** Today, or a past day (`date`). */
+  day: (date?: string | null) =>
+    date ? (["habits", "day", date] as const) : (["habits", "day"] as const),
 };
 
-export const habitsDayQuery = queryOptions({
-  queryKey: hkeys.day,
-  queryFn: () => api<HabitsDayDto>("/habits/day"),
-  staleTime: 0,
-});
-export const useHabitsDay = () => useQuery(habitsDayQuery);
+export const habitsDayQuery = (date?: string | null) =>
+  queryOptions({
+    queryKey: hkeys.day(date),
+    queryFn: () => api<HabitsDayDto>(date ? `/habits/day?date=${date}` : "/habits/day"),
+    staleTime: 0,
+  });
+export const useHabitsDay = (date?: string | null) => useQuery(habitsDayQuery(date));
+
+/** Noon on a past day: when a habit logged for that day counts. */
+export const noonOf = (date: string) => zonedInstant(date, "12:00", deviceTimeZone());
 
 /** Habit names by id, for labelling focus sessions. */
 export function useHabitNames(): Map<string, string> {
@@ -36,27 +43,37 @@ type Patch = {
   focus?: (d: FocusInputsDto) => FocusInputsDto;
 };
 
-/** Optimistic write on the cached habits day (and focus day), queued in the outbox. */
-function useHabitsWrite<V>(request: (v: V) => Promise<void>, patch: (v: V) => Patch) {
+/**
+ * Optimistic write on the cached habits day (today, or the past day `v.date`) and, for today, the
+ * focus day; queued in the outbox.
+ */
+function useHabitsWrite<V extends object>(
+  request: (v: V) => Promise<void>,
+  patch: (v: V) => Patch,
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: request,
     onMutate: async (v) => {
+      const date = (v as { date?: string | null }).date;
+      const key = hkeys.day(date);
       await Promise.all([
-        qc.cancelQueries({ queryKey: hkeys.day }),
+        qc.cancelQueries({ queryKey: key, exact: true }),
         qc.cancelQueries({ queryKey: fkeys.day }),
       ]);
       const prev = {
-        habits: qc.getQueryData<HabitsDayDto>(hkeys.day),
+        key,
+        habits: qc.getQueryData<HabitsDayDto>(key),
         focus: qc.getQueryData<FocusInputsDto>(fkeys.day),
       };
       const p = patch(v);
-      if (prev.habits && p.habits) qc.setQueryData(hkeys.day, p.habits(prev.habits));
-      if (prev.focus && p.focus) qc.setQueryData(fkeys.day, p.focus(prev.focus));
+      if (prev.habits && p.habits) qc.setQueryData(key, p.habits(prev.habits));
+      // A past day's minutes have no place in today's focus timeline; the refetch brings them.
+      if (prev.focus && p.focus && !date) qc.setQueryData(fkeys.day, p.focus(prev.focus));
       return prev;
     },
     onError: (_e, _v, prev) => {
-      if (prev?.habits) qc.setQueryData(hkeys.day, prev.habits);
+      if (prev?.habits) qc.setQueryData(prev.key, prev.habits);
       if (prev?.focus) qc.setQueryData(fkeys.day, prev.focus);
     },
   });
@@ -73,7 +90,7 @@ export const runningEntry = (d: HabitsDayDto | undefined) =>
 
 export function useLogHabit() {
   const m = useHabitsWrite(
-    (v: { id: string; habit: HabitDto; amount: number; at: number }) =>
+    (v: { id: string; habit: HabitDto; amount: number; at: number; date?: string | null }) =>
       queueWrite("/habits/entries", {
         body: { id: v.id, habitId: v.habit.id, amount: v.amount, time: iso(v.at) },
       }),
@@ -109,23 +126,28 @@ export function useLogHabit() {
       };
     },
   );
-  /** A check logs 1; count and amount habits `amount`; time habits `amount` minutes. */
-  return (habit: HabitDto, amount = 1) => {
+  /**
+   * A check logs 1; count and amount habits `amount`; time habits `amount` minutes. `date` logs for
+   * a past day (at noon).
+   */
+  return (habit: HabitDto, amount = 1, date?: string | null) => {
     const id = uuidv7();
-    m.mutate({ id, habit, amount: habit.kind === "check" ? 1 : amount, at: Date.now() });
+    const at = date ? noonOf(date) : Date.now();
+    m.mutate({ id, habit, amount: habit.kind === "check" ? 1 : amount, at, date });
     return id;
   };
 }
 
 export function useDeleteHabitEntry() {
   const m = useHabitsWrite(
-    (id: string) => queueWrite(`/habits/entries/${id}`, { method: "DELETE" }),
-    (id) => ({
+    (v: { id: string; date?: string | null }) =>
+      queueWrite(`/habits/entries/${v.id}`, { method: "DELETE" }),
+    ({ id }) => ({
       habits: (d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }),
       focus: (d) => ({ ...d, entries: d.entries.filter((e) => e.id !== id) }),
     }),
   );
-  return (id: string) => m.mutate(id);
+  return (id: string, date?: string | null) => m.mutate({ id, date });
 }
 
 /** Starts a time habit's countdown; it is the one running timer (a focus timer stops). */
@@ -227,8 +249,8 @@ export function useUpdateHabit() {
 
 export function useArchiveHabit() {
   const m = useHabitsWrite(
-    (id: string) => queueWrite(`/habits/${id}`, { method: "DELETE" }),
-    (id) => ({ habits: (d) => ({ ...d, habits: d.habits.filter((h) => h.id !== id) }) }),
+    (v: { id: string }) => queueWrite(`/habits/${v.id}`, { method: "DELETE" }),
+    ({ id }) => ({ habits: (d) => ({ ...d, habits: d.habits.filter((h) => h.id !== id) }) }),
   );
-  return (id: string) => m.mutate(id);
+  return (id: string) => m.mutate({ id });
 }

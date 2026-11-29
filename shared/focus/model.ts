@@ -17,7 +17,8 @@ import {
 } from "../level/engine";
 import { scheduleClock, sleepInstant, wakeDate, wakeInstant } from "../schedule";
 import { addDays, type LocalDate, localDate } from "../time";
-import type { FocusKind, SessionKind } from "./schemas";
+import { GOAL_PREP_MIN, type GoalProgress, goalProgress } from "./goal";
+import { type FocusKind, isRestore, type RestoreKind, type SessionKind } from "./schemas";
 import type { FocusSettings, SleepQuality } from "./settings";
 import type { FocusEntryDto, FocusInputsDto, FocusStateDto, SleepDto } from "./types";
 
@@ -39,22 +40,31 @@ export interface FocusLump {
 }
 
 /**
- * Rates per hour. Only the first that applies counts: unfocus, deep, moderate, awake baseline.
+ * Rates per hour. Only the first that applies counts: a power nap, deep relaxation, unfocus (each
+ * restores, the nap fastest), then a call, deep, moderate, the awake baseline.
  *
  * Added minutes are a lump: the extra drain of the tier beyond the baseline (which already ran for
- * that time), or for unfocus the restore over that many minutes plus the baseline it paused.
+ * that time), or for the restoring kinds the restore over that many minutes plus the baseline it
+ * paused.
  */
 export function focusModel(s: FocusSettings, ceiling: number): LevelModel<FocusLump, SessionKind> {
   const perMin = s.restorePerMin;
-  const restore = {
-    base: 60 * perMin * s.restoreFloor,
-    perLevel: (60 * perMin * (1 - s.restoreFloor)) / 100,
+  const restore = (k: RestoreKind) => {
+    const x = k === "unfocus" ? 1 : s.boost[k];
+    return {
+      base: 60 * perMin * x * s.restoreFloor,
+      perLevel: (60 * perMin * x * (1 - s.restoreFloor)) / 100,
+    };
   };
+  const rates = { nap: restore("nap"), relax: restore("relax"), unfocus: restore("unfocus") };
   return {
     min: 0,
     max: ceiling,
     rate(phase, active) {
-      if (active.has("unfocus")) return restore;
+      if (active.has("nap")) return rates.nap;
+      if (active.has("relax")) return rates.relax;
+      if (active.has("unfocus")) return rates.unfocus;
+      if (active.has("call")) return -s.drain.call;
       if (active.has("deep")) return -s.drain.deep;
       if (active.has("moderate")) return -s.drain.moderate;
       return phase === "awake" ? -s.drain.baseline : 0;
@@ -63,8 +73,8 @@ export function focusModel(s: FocusSettings, ceiling: number): LevelModel<FocusL
       const h = e.minutes / 60;
       // Not focus: only the awake drain, which already ran for that time.
       if (e.kind === "other") return level;
-      if (e.kind === "unfocus")
-        return after(level, restore, e.minutes * MIN) + s.drain.baseline * h;
+      if (isRestore(e.kind))
+        return after(level, rates[e.kind], e.minutes * MIN) + s.drain.baseline * h;
       return level - (s.drain[e.kind] - s.drain.baseline) * h;
     },
   };
@@ -84,8 +94,31 @@ export interface FocusDay {
   date: LocalDate;
   start: number;
   sleep: SleepQuality | null;
+  /** WHOOP recovery when it sets the start and ceiling. */
+  recovery: number | null;
   startLevel: number;
   ceiling: number;
+}
+
+const lerp = (a: number, b: number, f: number) => a + (b - a) * Math.min(1, Math.max(0, f));
+
+/**
+ * The day's start and ceiling from WHOOP recovery: as after bad sleep at or below `recovery.bad`,
+ * ok at `recovery.ok`, good from `recovery.good`, and in between interpolated.
+ */
+export function recoveryStart(
+  s: FocusSettings,
+  recovery: number,
+): { start: number; ceiling: number } {
+  const { bad, ok, good } = s.recovery;
+  const [from, to, f] =
+    recovery <= ok
+      ? [s.sleep.bad, s.sleep.ok, (recovery - bad) / (ok - bad)]
+      : [s.sleep.ok, s.sleep.good, (recovery - ok) / (good - ok)];
+  return {
+    start: Math.round(lerp(from.start, to.start, f)),
+    ceiling: Math.round(lerp(from.ceiling, to.ceiling, f)),
+  };
 }
 
 /** The focus day at `now`: the day of the last wake, or today once sleep is set before the wake. */
@@ -98,9 +131,22 @@ export function focusDay(inputs: FocusInputsDto, now: number): FocusDay {
 }
 
 function dayOn(inputs: FocusInputsDto, date: LocalDate, settings: FocusSettings): FocusDay {
-  const sleep = sleepOn(inputs, date)?.quality ?? null;
-  const row = settings.sleep[sleep ?? settings.defaultSleep];
-  return { date, start: startOf(inputs, date), sleep, startLevel: row.start, ceiling: row.ceiling };
+  const sl = sleepOn(inputs, date);
+  const sleep = sl?.quality ?? null;
+  // WHOOP recovery sets the day unless the quality was tapped in the app.
+  const recovery = sl?.source === "whoop" && sl.recovery !== undefined ? sl.recovery : null;
+  const row =
+    recovery !== null
+      ? recoveryStart(settings, recovery)
+      : settings.sleep[sleep ?? settings.defaultSleep];
+  return {
+    date,
+    start: startOf(inputs, date),
+    sleep,
+    recovery,
+    startLevel: row.start,
+    ceiling: row.ceiling,
+  };
 }
 
 /** The schedule's clock, awake from an early day start (sleep set before the wake time). */
@@ -174,7 +220,7 @@ function forecast(
     clock: dayClock(inputs, day),
   });
   const rules = stateRules(s);
-  if (running?.kind === "unfocus") {
+  if (running && isRestore(running.kind)) {
     // Rising: past the lowest threshold still at or above the level, into the state above it.
     const k = rules.findIndex((r) => level <= r.atMost);
     const r = rules[k];
@@ -234,6 +280,7 @@ export function focusState(inputs: FocusInputsDto, now: number): FocusStateDto {
     energy: Math.round(sim.level),
     ceiling: day.ceiling,
     sleep: day.sleep,
+    recovery: day.recovery,
     state: classify(sim.points, stateRules(inputs.settings)),
     running: running
       ? {
@@ -250,8 +297,41 @@ export function focusState(inputs: FocusInputsDto, now: number): FocusStateDto {
     deepSessions: mine.filter((e) => e.kind === "deep").length,
     moderateMin: sum("moderate"),
     unfocusMin: sum("unfocus"),
+    callMin: sum("call"),
+    relaxMin: sum("relax"),
+    napMin: sum("nap"),
+    week: weekGoal(inputs, now),
     points: pointsFrom(sim.points, day.start),
   };
+}
+
+/** A deep session's length so far (a running timer counts up to `now`). */
+const lengthAt = (e: FocusEntryDto, now: number) =>
+  e.minutes ?? Math.max(0, (e.endedAt ?? now) - e.startedAt) / MIN;
+
+/**
+ * This week's deep focus goal: the closed part (`inputs.week`, from the rollups up to yesterday)
+ * plus today's deep sessions, a running one counted live.
+ */
+function weekGoal(inputs: FocusInputsDto, now: number): FocusStateDto["week"] {
+  const goal = inputs.settings.goal;
+  const today = localDate(now, inputs.tz);
+  const lengths = inputs.entries
+    .filter((e) => e.kind === "deep" && e.localDate === today && e.startedAt <= now)
+    .map((e) => lengthAt(e, now));
+  const t = goalProgress(lengths);
+  const before: GoalProgress = inputs.week?.before ?? { sessions: 0, minutes: 0 };
+  return {
+    goal,
+    sessions: before.sessions + t.sessions,
+    minutes: before.minutes + t.minutes,
+  };
+}
+
+/** Minutes left in a running deep session's preparation (0 once past it or for other kinds). */
+export function prepLeft(running: FocusStateDto["running"], now: number): number {
+  if (running?.kind !== "deep") return 0;
+  return Math.max(0, GOAL_PREP_MIN - (now - running.startedAt) / MIN);
 }
 
 /** The level just before and just after the step at `t` (the same when there is none). */
@@ -283,7 +363,7 @@ export function entryEffects(inputs: FocusInputsDto, now: number): Map<string, n
       const [before, after] = stepAt(points, e.startedAt);
       const step = after - before;
       // Capped at the ceiling: the step is what the bar shows, as for a timer that reaches it.
-      const capped = e.kind === "unfocus" && after >= day.ceiling - 1e-9;
+      const capped = isRestore(e.kind) && after >= day.ceiling - 1e-9;
       effects.set(e.id, capped ? step : step - (baseline * e.minutes) / 60);
     }
   }

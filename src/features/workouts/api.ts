@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { uuidv7 } from "../../../shared/id";
 import { localDate } from "../../../shared/time";
+import { defaultRestSec } from "../../../shared/workouts/rest";
 import type { CreateExerciseInput, UpdateExerciseInput } from "../../../shared/workouts/schemas";
 import {
   applyWorkoutSettingsPatch,
@@ -150,7 +151,7 @@ export function useUpdateSet() {
     mutationFn: (s: SetDto) =>
       queueWrite(`/sets/${s.id}`, {
         method: "PATCH",
-        body: { kind: s.kind, reps: s.reps, weightKg: s.weightKg },
+        body: { kind: s.kind, reps: s.reps, weightKg: s.weightKg, restSec: s.restSec },
       }),
     onMutate: (s) =>
       patchSetCaches(qc, s.workoutId, (sets) => sets.map((x) => (x.id === s.id ? s : x))),
@@ -196,13 +197,18 @@ export function useSaveExercise() {
               {
                 id: e.id,
                 ...e.data,
+                rest: e.data.restSec ?? defaultRestSec(e.data),
                 archived: false,
                 custom: true,
                 usageRecent: 0,
                 usageTotal: 0,
               },
             ]
-          : list.map((x) => (x.id === e.id ? { ...x, ...e.data } : x)),
+          : list.map((x) => {
+              if (x.id !== e.id) return x;
+              const n = { ...x, ...e.data };
+              return { ...n, rest: n.restSec ?? defaultRestSec(n) };
+            }),
       );
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["workouts"] }),

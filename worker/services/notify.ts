@@ -5,6 +5,7 @@ import {
   markSent,
   nextDue,
   notificationPlan,
+  type PlanInput,
   type PlannedEvent,
   type Sent,
 } from "../../shared/notify/plan";
@@ -15,13 +16,16 @@ import {
   type PushSubscriptionInput,
   parseNotifySettings,
 } from "../../shared/notify/settings";
+import { restEndsAt } from "../../shared/workouts/rest";
+import type { SetDto } from "../../shared/workouts/types";
 import type { Db } from "../db";
-import { habit, notifyDue, pushSubscription } from "../db/schema";
+import { exercise, habit, notifyDue, pushSubscription } from "../db/schema";
 import { type PushMessage, sendPush, type Vapid } from "../push/webpush";
 import { getFocusInputs } from "./focus";
 import { type DayUser, dayUser } from "./levels";
 import { getSetting, getUser, putSetting } from "./users";
 import { getWaterInputs } from "./water";
+import { getActiveWorkout } from "./workouts";
 
 // Push notifications. After every write (API or MCP) the user's plan is recomputed and the time of the
 // next notification stored in `notify_due`; a one-minute cron sends what is due. Only users with a
@@ -71,11 +75,28 @@ const subscriptions = (db: Db, userId: string) =>
 
 // ---------- planning ----------
 
+/** The rest after the latest set of the active workout, while it has not ended long ago. */
+async function restInput(db: Db, userId: string, now: number): Promise<PlanInput["rest"]> {
+  const active = await getActiveWorkout(db, userId, now);
+  const last = active?.sets.reduce<SetDto | null>(
+    (m, s) => (!m || s.performedAt >= m.performedAt ? s : m),
+    null,
+  );
+  const endsAt = last ? restEndsAt(last) : null;
+  if (!last || endsAt === null || endsAt < now - 60 * 60_000) return undefined;
+  const [ex] = await db
+    .select({ name: exercise.name })
+    .from(exercise)
+    .where(and(eq(exercise.userId, userId), eq(exercise.id, last.exerciseId)));
+  return { setId: last.id, exerciseId: last.exerciseId, exercise: ex?.name ?? "", endsAt };
+}
+
 async function plan(db: Db, u: DayUser, now: number): Promise<PlannedEvent[]> {
-  const [water, focus, notify] = await Promise.all([
+  const [water, focus, notify, rest] = await Promise.all([
     getWaterInputs(db, u, now),
     getFocusInputs(db, u, now),
     getNotifySettings(db, u.id),
+    restInput(db, u.id, now),
   ]);
   const habitIds = [
     ...new Set(focus.entries.flatMap((e) => (e.habitId && e.endedAt === null ? [e.habitId] : []))),
@@ -92,6 +113,7 @@ async function plan(db: Db, u: DayUser, now: number): Promise<PlannedEvent[]> {
     water,
     focus,
     notify,
+    rest,
     habitNames: Object.fromEntries(names.map((h) => [h.id, h.name])),
   });
 }

@@ -10,10 +10,11 @@ const PRESETS = [25, 45, 60, 90] as const;
 type Choice = "up" | "25" | "45" | "60" | "90" | "custom";
 
 /** The remembered length (minutes, or null to count up). */
-export const timerLength = (key: string) => readJson<number | null>(key, null);
+export const timerLength = (key: string, fallback: number | null = null) =>
+  readJson<number | null>(key, fallback);
 
-export function useTimerLength(key: string) {
-  const [value, setValue] = useState(() => timerLength(key));
+export function useTimerLength(key: string, fallback: number | null = null) {
+  const [value, setValue] = useState(() => timerLength(key, fallback));
   const set = (v: number | null) => {
     setValue(v);
     writeJson(key, v);

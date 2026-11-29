@@ -11,8 +11,10 @@ import { focusRoutes } from "./routes/focus";
 import { habitRoutes } from "./routes/habits";
 import { nutritionRoutes } from "./routes/nutrition";
 import { pushRoutes } from "./routes/push";
+import { scoreRoutes } from "./routes/score";
 import { statsRoutes } from "./routes/stats";
 import { waterRoutes } from "./routes/water";
+import { whoopRoutes } from "./routes/whoop";
 import { workoutRoutes } from "./routes/workouts";
 import { InvalidError, NotFoundError } from "./services/errors";
 import { dayUser } from "./services/levels";
@@ -67,7 +69,9 @@ const api = new Hono<AppEnv>()
   .route("/", focusRoutes)
   .route("/", statsRoutes)
   .route("/", habitRoutes)
-  .route("/", pushRoutes);
+  .route("/", pushRoutes)
+  .route("/", scoreRoutes)
+  .route("/", whoopRoutes);
 
 api.onError((err, c) => {
   if (err instanceof NotFoundError) return c.json({ error: "not_found", what: err.message }, 404);
@@ -86,7 +90,7 @@ async function devMcp(req: Request, env: Env): Promise<Response | null> {
   const email = await identify(req, env);
   if (!email) return null;
   const db = getDb(env.DB);
-  return handleMcp(req, db, await ensureUser(db, email, "UTC"));
+  return handleMcp(req, db, await ensureUser(db, email, "UTC"), env);
 }
 
 export default {

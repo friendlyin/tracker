@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { focusKinds } from "../focus/schemas";
-import { isoTime } from "../nutrition/schemas";
+import { isoTime, localDateSchema } from "../nutrition/schemas";
 
 // Habits are user-defined items of the `habit` tracker. Check, count and amount progress are habit
 // entries; time progress is focus sessions with the habit's id (so energy, the one running timer and
@@ -11,6 +11,16 @@ export type HabitKind = (typeof habitKinds)[number];
 
 /** Days as a bitmask: Monday = 1, Tuesday = 2, … Sunday = 64. */
 export const EVERY_DAY = 127;
+
+/** A habit is planned on weekdays (`day`), or as a goal for the week (`week`). */
+export const habitPeriods = ["day", "week"] as const;
+export type HabitPeriod = (typeof habitPeriods)[number];
+/**
+ * A weekly goal: `days` = on N days the day's target is met (a check: done that day); `total` = the
+ * week's sum reaches the target (times for a check, count, minutes or amount).
+ */
+export const weekMeasures = ["days", "total"] as const;
+export type WeekMeasure = (typeof weekMeasures)[number];
 
 const name = z.string().trim().min(1).max(40);
 const target = z.number().positive().max(100_000);
@@ -27,6 +37,10 @@ const fields = {
   /** Time habits: how the time counts for focus energy (null: not focus, normal awake drain). */
   focus: z.enum(focusKinds).nullable(),
   days,
+  period: z.enum(habitPeriods),
+  weekMeasure: z.enum(weekMeasures).nullable(),
+  /** Weekly goals: days (1–7) for `days`, the week's total for `total`. */
+  weekTarget: target.nullable(),
 };
 
 export interface HabitFields {
@@ -36,12 +50,30 @@ export interface HabitFields {
   unit: string | null;
   focus: (typeof focusKinds)[number] | null;
   days: number;
+  period: HabitPeriod;
+  weekMeasure: WeekMeasure | null;
+  weekTarget: number | null;
 }
+
+/** A weekly total has no daily target. */
+const needsDayTarget = (h: Pick<HabitFields, "kind" | "period" | "weekMeasure">) =>
+  h.kind !== "check" && !(h.period === "week" && h.weekMeasure === "total");
 
 /** The rules between fields; an error message, or null when the habit is valid. */
 export function habitProblem(h: HabitFields): string | null {
   if (h.kind === "check" && h.target !== null) return "a check habit has no target";
-  if (h.kind !== "check" && h.target === null) return "target is required";
+  if (needsDayTarget(h) && h.target === null) return "target is required";
+  if (!needsDayTarget(h) && h.target !== null) return "a weekly total has no daily target";
+  if (h.period === "day" && (h.weekMeasure !== null || h.weekTarget !== null))
+    return "only weekly habits have a week measure and target";
+  if (h.period === "week") {
+    if (h.weekMeasure === null || h.weekTarget === null)
+      return "a weekly habit needs weekMeasure and weekTarget";
+    if (h.weekMeasure === "days" && !(Number.isInteger(h.weekTarget) && h.weekTarget <= 7))
+      return "weekTarget is 1–7 days";
+    if (h.weekMeasure === "total" && h.kind === "time" && !Number.isInteger(h.weekTarget))
+      return "time target is whole minutes";
+  }
   if (h.kind === "time" && h.target !== null && !Number.isInteger(h.target))
     return "time target is whole minutes";
   if (h.kind !== "amount" && h.unit !== null) return "only amount habits have a unit";
@@ -59,6 +91,9 @@ export const createHabitInput = z
     unit: unit.nullable().default(null),
     focus: z.enum(focusKinds).nullable().default(null),
     days: days.default(EVERY_DAY),
+    period: z.enum(habitPeriods).default("day"),
+    weekMeasure: z.enum(weekMeasures).nullable().default(null),
+    weekTarget: target.nullable().default(null),
   })
   .superRefine((h, ctx) => {
     const p = habitProblem(h);
@@ -83,6 +118,8 @@ export const logHabitInput = z.object({
   amount: z.number().positive().max(100_000).optional(),
   /** When, ISO 8601 with offset; default now. */
   time: isoTime.optional(),
+  /** A past day to log for, without a time (counted at noon); `time` wins when both are given. */
+  date: localDateSchema.optional(),
 });
 export type LogHabitInput = z.infer<typeof logHabitInput>;
 

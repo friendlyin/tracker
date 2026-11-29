@@ -64,6 +64,14 @@ export function NotificationsSection() {
           label="Notify when a timer ends"
         />
       </Row>
+      <Row>
+        <span className="flex-1 text-[17px]">Rest over</span>
+        <Toggle
+          checked={settings.data?.rest ?? true}
+          onChange={(rest) => update.mutate({ rest })}
+          label="Notify when the rest between sets is over"
+        />
+      </Row>
       {status === "on" && (
         <Row>
           <button

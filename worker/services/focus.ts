@@ -1,13 +1,14 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { focusDayStats, focusState, sleepValue } from "../../shared/focus/model";
-import type {
-  FocusData,
-  LogFocusInput,
-  SessionKind,
-  SetSleepInput,
-  SleepData,
-  StartFocusInput,
-  UpdateFocusInput,
+import {
+  type FocusData,
+  isRestore,
+  type LogFocusInput,
+  type SessionKind,
+  type SetSleepInput,
+  type SleepData,
+  type StartFocusInput,
+  type UpdateFocusInput,
 } from "../../shared/focus/schemas";
 import {
   applyFocusSettingsPatch,
@@ -24,10 +25,10 @@ import type {
   SleepDto,
 } from "../../shared/focus/types";
 import { METRICS } from "../../shared/metrics/registry";
-import { wakeInstant } from "../../shared/schedule";
-import { addDays, localDate } from "../../shared/time";
+import { wakeInstant, withNights, zonedInstant } from "../../shared/schedule";
+import { addDays, localDate, weekRange } from "../../shared/time";
 import type { Db } from "../db";
-import { type EntryRow, entry } from "../db/schema";
+import { type EntryRow, entry, metricDaily } from "../db/schema";
 import {
   checkRange,
   deleteEntry,
@@ -38,6 +39,7 @@ import {
   updateEntry,
 } from "./entries";
 import { InvalidError, NotFoundError } from "./errors";
+import { refinalizeHabits } from "./habitStats";
 import { type ClosedDayRollup, type DayUser, finalizeClosedDays, refinalize } from "./levels";
 import { replaceMetrics } from "./metrics";
 import { getSetting, putSetting } from "./users";
@@ -61,17 +63,23 @@ export function toDto(r: EntryRow): FocusEntryDto {
     minutes: r.value,
     targetMin: d.targetMin ?? null,
     habitId: d.habitId ?? null,
+    ...(d.whoop ? { whoop: d.whoop } : {}),
     localDate: r.localDate,
     source: r.source,
   };
 }
 
-function sleepDto(r: EntryRow): SleepDto {
+export function sleepDto(r: EntryRow): SleepDto {
+  const d = r.data as SleepData;
   return {
     id: r.id,
     date: r.localDate,
-    quality: (r.data as SleepData).quality,
+    quality: d.quality,
     setAt: r.occurredAt,
+    ...(d.source ? { source: d.source } : {}),
+    ...(d.wakeAt !== undefined ? { wakeAt: d.wakeAt } : {}),
+    ...(d.bedAt !== undefined ? { bedAt: d.bedAt } : {}),
+    ...(d.recovery !== undefined ? { recovery: d.recovery } : {}),
   };
 }
 
@@ -122,12 +130,13 @@ async function loadInputs(
     listEntries(db, u.id, "sleep", range),
   ]);
   const ids = new Set(rows.map((r) => r.id));
+  const nights = sleep.map(sleepDto);
   return {
     tz: u.tz,
-    schedule: u.schedule,
+    schedule: withNights(u.schedule, nights),
     settings,
     entries: [...rows, ...running.filter((r) => !ids.has(r.id))].map(toDto),
-    sleep: sleep.map(sleepDto),
+    sleep: nights,
   };
 }
 
@@ -174,11 +183,42 @@ const rollup = (db: Db, u: DayUser): ClosedDayRollup => ({
 export const finalizeFocusDays = (db: Db, u: DayUser, now = Date.now()) =>
   finalizeClosedDays(db, u, rollup(db, u), now);
 
-/** A day's sessions and the next day's early start (sleep set before the wake) shape its stats. */
-const afterWrite = (db: Db, u: DayUser, ...dates: string[]) =>
-  Promise.all([...new Set(dates)].map((d) => refinalize(db, u, rollup(db, u), addDays(d, -1), d)));
+/**
+ * A day's sessions and the next day's early start (sleep set before the wake) shape its stats; time
+ * habits' sessions also count toward habit attainment.
+ */
+const afterWrite = async (db: Db, u: DayUser, ...dates: string[]) => {
+  const ds = [...new Set(dates)];
+  await Promise.all(ds.map((d) => refinalize(db, u, rollup(db, u), addDays(d, -1), d)));
+  await refinalizeHabits(db, u, ...ds);
+};
 
 // ---------- reads ----------
+
+/** Deep focus goal progress from Monday up to the day before `today` (from the daily rollups). */
+async function weekBefore(db: Db, userId: string, today: string) {
+  const from = weekRange(today).start;
+  const rows =
+    from < today
+      ? await db
+          .select({ metric: metricDaily.metric, value: sql<number>`sum(${metricDaily.value})` })
+          .from(metricDaily)
+          .where(
+            and(
+              eq(metricDaily.userId, userId),
+              inArray(metricDaily.metric, [METRICS.focusGoalSessions.id, METRICS.focusGoalMin.id]),
+              gte(metricDaily.localDate, from),
+              lt(metricDaily.localDate, today),
+            ),
+          )
+          .groupBy(metricDaily.metric)
+      : [];
+  const of = (id: string) => rows.find((r) => r.metric === id)?.value ?? 0;
+  return {
+    from,
+    before: { sessions: of(METRICS.focusGoalSessions.id), minutes: of(METRICS.focusGoalMin.id) },
+  };
+}
 
 export async function getFocusInputs(
   db: Db,
@@ -187,7 +227,11 @@ export async function getFocusInputs(
 ): Promise<FocusInputsDto> {
   await finalizeClosedDays(db, u, rollup(db, u), now);
   const today = localDate(now, u.tz);
-  return loadInputs(db, u, { from: addDays(today, -1), to: today });
+  const [inputs, week] = await Promise.all([
+    loadInputs(db, u, { from: addDays(today, -1), to: today }),
+    weekBefore(db, u.id, today),
+  ]);
+  return { ...inputs, week };
 }
 
 export async function getFocusState(db: Db, u: DayUser, now = Date.now()) {
@@ -242,6 +286,7 @@ const focusData = (d: FocusData): FocusData => ({
   ...(d.tag ? { tag: d.tag } : {}),
   ...(d.targetMin ? { targetMin: d.targetMin } : {}),
   ...(d.habitId ? { habitId: d.habitId } : {}),
+  ...(d.whoop ? { whoop: d.whoop } : {}),
 });
 
 /** A session from a time habit: any session kind, and the habit it counts toward. */
@@ -257,7 +302,7 @@ export async function logFocus(
   db: Db,
   u: DayUser,
   input: Omit<LogFocusInput, "kind"> & FromHabit,
-  source: "app" | "mcp",
+  source: "app" | "mcp" | "whoop",
 ): Promise<FocusEntryDto> {
   const done = await existing(db, u.id, input.id);
   if (done) return done;
@@ -280,7 +325,7 @@ export async function startFocus(
   db: Db,
   u: DayUser,
   input: Omit<StartFocusInput, "kind"> & FromHabit,
-  source: "app" | "mcp",
+  source: "app" | "mcp" | "whoop",
 ): Promise<FocusEntryDto> {
   const done = await existing(db, u.id, input.id);
   if (done) return done;
@@ -349,23 +394,114 @@ export async function setSleep(
   db: Db,
   u: DayUser,
   input: SetSleepInput,
-  source: "app" | "mcp",
+  source: "app" | "mcp" | "whoop",
 ): Promise<SleepDto> {
   const now = Date.now();
   const today = localDate(now, u.tz);
   const date = input.date ?? today;
   if (date > today) throw new InvalidError("date is in the future");
-  const data = { quality: input.quality };
-  const value = sleepValue[input.quality];
   const [existing] = await listEntries(db, u.id, "sleep", { from: date, to: date });
+  const before = (existing?.data ?? {}) as Partial<SleepData>;
+  const wakeAt = input.wakeTime ? zonedInstant(date, input.wakeTime, u.tz) : before.wakeAt;
+  // Set in the app (or by Claude), the quality wins over WHOOP; the night's times stay.
+  const data: SleepData = {
+    ...before,
+    quality: input.quality,
+    source: "app",
+    ...(wakeAt !== undefined ? { wakeAt } : {}),
+  };
+  const value = sleepValue[input.quality];
   const row = existing
     ? await updateEntry(db, u.id, u.tz, "sleep", existing.id, { value, data })
     : await logEntry(db, u.id, u.tz, "sleep", {
-        occurredAt: date === today ? now : wakeInstant(date, u.schedule, u.tz),
+        occurredAt: date === today ? now : (wakeAt ?? wakeInstant(date, u.schedule, u.tz)),
         value,
         data,
         source,
       });
   await afterWrite(db, u, date);
   return sleepDto(row);
+}
+
+// ---------- WHOOP ----------
+
+type WhoopDetail = NonNullable<FocusData["whoop"]>;
+
+/**
+ * The night that ended on `date` from WHOOP: the real wake and bed times, and recovery. The quality
+ * follows recovery unless it was set in the app (or by Claude). Returns whether anything changed.
+ * Call `refreshDays` with the changed days afterwards.
+ */
+export async function importNight(
+  db: Db,
+  u: DayUser,
+  date: string,
+  night: { wakeAt: number; bedAt: number; recovery: number | null; quality: SleepData["quality"] },
+): Promise<boolean> {
+  const [existing] = await listEntries(db, u.id, "sleep", { from: date, to: date });
+  const before = existing?.data as SleepData | undefined;
+  // Entries without a source were tapped in the app before WHOOP existed.
+  const manual = before !== undefined && before.source !== "whoop";
+  const data: SleepData = {
+    ...before,
+    quality: manual ? before.quality : night.quality,
+    source: manual ? (before.source ?? "app") : "whoop",
+    wakeAt: night.wakeAt,
+    bedAt: night.bedAt,
+    ...(night.recovery !== null ? { recovery: night.recovery } : {}),
+  };
+  if (
+    before &&
+    before.quality === data.quality &&
+    before.wakeAt === data.wakeAt &&
+    before.bedAt === data.bedAt &&
+    before.recovery === data.recovery
+  )
+    return false;
+  const value = sleepValue[data.quality];
+  if (existing) await updateEntry(db, u.id, u.tz, "sleep", existing.id, { value, data });
+  else
+    await logEntry(db, u.id, u.tz, "sleep", {
+      occurredAt: night.wakeAt,
+      value,
+      data,
+      source: "whoop",
+    });
+  return true;
+}
+
+/** After imports: the closed-day rollups of these days (once, not per import). */
+export const refreshDays = (db: Db, u: DayUser, dates: string[]) => afterWrite(db, u, ...dates);
+
+/** A WHOOP nap as a nap session, idempotent by its WHOOP id. */
+export async function importNap(
+  db: Db,
+  u: DayUser,
+  nap: { id: string; start: number; end: number; whoop: WhoopDetail },
+) {
+  const row = await logEntry(db, u.id, u.tz, "focus", {
+    id: nap.id,
+    occurredAt: nap.start,
+    endedAt: nap.end,
+    value: null,
+    data: { kind: "nap", whoop: nap.whoop },
+    source: "whoop",
+  });
+  return toDto(row);
+}
+
+/** What WHOOP measured during an app session (heart rate, or a nap's stages). */
+export async function attachWhoop(db: Db, u: DayUser, id: string, whoop: WhoopDetail) {
+  const current = await getEntry(db, u.id, "focus", id);
+  if (!current) return;
+  const d = current.data as FocusData;
+  await updateEntry(db, u.id, u.tz, "focus", id, {
+    data: { ...d, whoop: { ...d.whoop, ...whoop } },
+  });
+}
+
+/** Sessions that can carry WHOOP data (timers of the rest kinds) between two dates. */
+export async function restSessions(db: Db, userId: string, from: string, to: string) {
+  const rows = await listEntries(db, userId, "focus", { from, to });
+  return rows.map(toDto).filter((e) => e.endedAt !== null && isRestore(e.kind));
 }

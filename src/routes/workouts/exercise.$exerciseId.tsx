@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nextKind, prefillSet } from "../../../shared/workouts/prefill";
+import { restAfter } from "../../../shared/workouts/rest";
 import { weightStep } from "../../../shared/workouts/seed";
 import type { SetDto } from "../../../shared/workouts/types";
+import { primeAudio } from "../../features/timer/signal";
 import {
   newSet,
   useAddSet,
@@ -12,6 +14,7 @@ import {
   useStartWorkout,
 } from "../../features/workouts/api";
 import { type Kind, Logger } from "../../features/workouts/Logger";
+import { RestBar, RestBig, useRest, useRestStyle } from "../../features/workouts/Rest";
 import { SetEditor } from "../../features/workouts/SetEditor";
 import { fmtDay, fmtSet } from "../../lib/format";
 import { cx } from "../../ui/cx";
@@ -73,11 +76,23 @@ function ExerciseScreen() {
   const repsValue = reps ?? suggested.reps;
   const weightValue = weight === undefined ? suggested.weightKg : weight;
 
+  const rest = useRest(active);
+  const restStyle = useRestStyle();
+
   const log = async () => {
+    primeAudio();
     const workout = active ?? (await start.mutateAsync());
+    const restOn = overview.data?.settings.restTimer ?? true;
     add.mutate(
       newSet(
-        { workoutId: workout.id, exerciseId, kind, reps: repsValue, weightKg: weightValue },
+        {
+          workoutId: workout.id,
+          exerciseId,
+          kind,
+          reps: repsValue,
+          weightKg: weightValue,
+          restSec: restOn && ex ? restAfter(kind, ex.rest) : 0,
+        },
         workout.sets.length,
       ),
     );
@@ -102,19 +117,25 @@ function ExerciseScreen() {
         )
       }
       footer={
-        ex && (
-          <Logger
-            kind={kind}
-            reps={repsValue}
-            weightKg={weightValue}
-            weightStep={weightStep(ex.equipment)}
-            onKind={setKindOverride}
-            onReps={setReps}
-            onWeight={setWeight}
-            onLog={log}
-            busy={start.isPending}
-          />
-        )
+        ex &&
+        (rest && rest.left > 0 && restStyle === "big" ? (
+          <RestBig rest={rest} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            {rest && <RestBar rest={rest} />}
+            <Logger
+              kind={kind}
+              reps={repsValue}
+              weightKg={weightValue}
+              weightStep={weightStep(ex.equipment)}
+              onKind={setKindOverride}
+              onReps={setReps}
+              onWeight={setWeight}
+              onLog={log}
+              busy={start.isPending}
+            />
+          </div>
+        ))
       }
     >
       {ex && (

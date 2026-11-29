@@ -33,7 +33,7 @@ const mcpHandler = {
     const db = getDb(env.DB);
     const user = await getUser(db, userId);
     if (!user) return Response.json({ error: "unauthorized" }, { status: 401 });
-    return handleMcp(req, db, user);
+    return handleMcp(req, db, user, env);
   },
 };
 

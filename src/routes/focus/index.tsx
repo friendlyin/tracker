@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { entryEffects } from "../../../shared/focus/model";
-import type { FocusKind } from "../../../shared/focus/schemas";
+import { GOAL_PREP_MIN } from "../../../shared/focus/goal";
+import { entryEffects, prepLeft } from "../../../shared/focus/model";
+import { type FocusKind, focusKinds, type RestoreKind } from "../../../shared/focus/schemas";
 import { SLEEP_LABEL, type SleepQuality, sleepQualities } from "../../../shared/focus/settings";
-import type { FocusEntryDto, FocusStateDto } from "../../../shared/focus/types";
+import type { FocusEntryDto, FocusStateDto, SleepDto } from "../../../shared/focus/types";
 import {
   useDeleteFocus,
   useFocusDay,
@@ -13,15 +14,25 @@ import {
   useStopFocus,
   useUpdateFocus,
 } from "../../features/focus/api";
-import { Elapsed, KIND_LABEL, Summary, sessionLabel, Totals } from "../../features/focus/Summary";
+import {
+  Elapsed,
+  KIND_LABEL,
+  Summary,
+  sessionLabel,
+  Totals,
+  WeekGoal,
+} from "../../features/focus/Summary";
 import { useHabitNames } from "../../features/habits/api";
 import { TimerClock } from "../../features/timer/Countdown";
 import { LengthPicker, useTimerLength } from "../../features/timer/LengthPicker";
 import { primeAudio } from "../../features/timer/signal";
 import { fmtDuration, fmtTime } from "../../lib/format";
+import { useNow } from "../../lib/useNow";
 import { Button } from "../../ui/Button";
+import { Choices } from "../../ui/Choices";
 import { cx } from "../../ui/cx";
 import { ChartIcon, PlayIcon, PlusIcon, SlidersIcon, StopIcon } from "../../ui/icons";
+import { ProgressBar } from "../../ui/ProgressBar";
 import { IconLink, Screen } from "../../ui/Screen";
 import { Segmented } from "../../ui/Segmented";
 import { Sheet } from "../../ui/Sheet";
@@ -32,7 +43,62 @@ export const Route = createFileRoute("/focus/")({ component: FocusScreen });
 // Timers run live; minutes done earlier are added without a time of day and apply when added.
 
 const MIN = 60_000;
-const kinds: FocusKind[] = ["deep", "moderate", "unfocus"];
+/** Timers that drain: one tap each, with the length picked at the top of the start sheet. */
+const drainKinds: FocusKind[] = ["deep", "moderate", "call"];
+/** Rest: each kind remembers its own length (a nap is usually short). */
+const restKinds: RestoreKind[] = ["unfocus", "relax", "nap"];
+const REST_LENGTHS = [10, 15, 20, 25, 30, null] as const;
+const REST_DEFAULT: Record<RestoreKind, number | null> = { unfocus: null, relax: 20, nap: 20 };
+
+/** The real night: WHOOP recovery and the wake time; without WHOOP, the wake time can be set here. */
+function Night({ st, sleep }: { st: FocusStateDto; sleep: SleepDto | undefined }) {
+  const set = useSetSleep();
+  const wake = sleep?.wakeAt;
+  const whoop = sleep?.source === "whoop" || st.recovery !== null;
+  return (
+    <div className="mt-2 flex min-h-11 items-center gap-3 text-[13px] text-ink-2">
+      <span className="w-11">Woke</span>
+      {whoop || !st.sleep ? (
+        <span className="num text-ink">{wake ? fmtTime(wake) : "–"}</span>
+      ) : (
+        <input
+          type="time"
+          aria-label="Woke at"
+          className="num h-11 rounded-md bg-surface px-3 text-[15px] text-ink"
+          value={wake ? clock(wake) : ""}
+          onChange={(e) =>
+            e.target.value &&
+            st.sleep &&
+            set.mutate({ quality: st.sleep, date: st.date, wakeTime: e.target.value })
+          }
+        />
+      )}
+      {st.recovery !== null && (
+        <span className="num ml-auto">
+          Recovery <span className="text-ink">{st.recovery}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** "HH:MM" of an instant on this device. */
+const clock = (t: number) => {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+/** What WHOOP measured during a session. */
+function WhoopDetail({ w }: { w: NonNullable<FocusEntryDto["whoop"]> }) {
+  const parts = [
+    w.avgHr !== undefined &&
+      `${Math.round(w.avgHr)} bpm${w.restingHr !== undefined ? ` (resting ${Math.round(w.restingHr)})` : ""}`,
+    w.efficiency !== undefined && `${Math.round(w.efficiency)}% asleep`,
+    w.deepMin !== undefined && `deep ${w.deepMin} · REM ${w.remMin ?? 0} min`,
+  ].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <div className="num mt-1 text-[13px] text-ink-2">{parts.join(" · ")}</div>;
+}
 
 function SleepPicker({ st }: { st: FocusStateDto }) {
   const set = useSetSleep();
@@ -172,9 +238,10 @@ function AddForm({ onClose, tags }: { onClose: () => void; tags: string[] }) {
   const [minutes, setMinutes] = useState<number | null>(30);
   return (
     <>
-      <Segmented
+      <Choices
+        cols={3}
         value={kind}
-        options={kinds.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+        options={focusKinds.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
         onChange={setKind}
       />
       {kind === "moderate" && tags.length > 0 && (
@@ -237,6 +304,7 @@ function EditForm({
   return (
     <>
       <div className="text-[17px] font-semibold">{sessionLabel(entry, names)}</div>
+      {entry.whoop && <WhoopDetail w={entry.whoop} />}
       {entry.kind === "moderate" && tags.length > 0 && (
         <div className="mt-4">
           <TagPicker tags={tags} value={tag} onChange={setTag} />
@@ -273,7 +341,42 @@ function EditForm({
   );
 }
 
-/** Pick what to start: deep, moderate (or one of its tags) or unfocus. */
+/** A rest kind's start button, with its own length that cycles through presets on tap. */
+function RestStart({
+  kind,
+  onStart,
+}: {
+  kind: RestoreKind;
+  onStart: (min: number | null) => void;
+}) {
+  const [length, setLength] = useTimerLength(`focus.length.${kind}`, REST_DEFAULT[kind]);
+  const next = () => {
+    const i = REST_LENGTHS.indexOf(length as (typeof REST_LENGTHS)[number]);
+    setLength(REST_LENGTHS[(i + 1) % REST_LENGTHS.length] ?? null);
+  };
+  return (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        className="flex h-14 flex-1 items-center gap-3 rounded-md bg-surface px-4 text-[17px] font-semibold active:opacity-60"
+        onClick={() => onStart(length)}
+      >
+        <PlayIcon className="size-4" />
+        {KIND_LABEL[kind]}
+      </button>
+      <button
+        type="button"
+        aria-label={`${KIND_LABEL[kind]} length`}
+        onClick={next}
+        className="num h-14 w-16 shrink-0 rounded-md bg-surface text-[15px] font-medium text-ink-2 active:opacity-60"
+      >
+        {length === null ? "∞" : length}
+      </button>
+    </div>
+  );
+}
+
+/** Pick what to start: deep, moderate (or one of its tags), a call, or a kind of rest. */
 function StartSheet({
   open,
   onClose,
@@ -295,8 +398,8 @@ function StartSheet({
   return (
     <Sheet open={open} onClose={onClose}>
       <LengthPicker value={length} onChange={setLength} />
-      <div className="mt-4 space-y-2 pb-2">
-        {kinds.map((k) => (
+      <div className="mt-4 space-y-2">
+        {drainKinds.map((k) => (
           <div key={k}>
             <button type="button" className={row} onClick={() => start(k)}>
               <PlayIcon className="size-4" />
@@ -319,7 +422,30 @@ function StartSheet({
           </div>
         ))}
       </div>
+      <div className="mt-6 space-y-2 pb-2">
+        {restKinds.map((k) => (
+          <RestStart
+            key={k}
+            kind={k}
+            onStart={(min) => {
+              primeAudio();
+              log.start(k, undefined, min ?? undefined);
+              onClose();
+            }}
+          />
+        ))}
+      </div>
     </Sheet>
+  );
+}
+
+/** The first minutes of deep focus are preparation: they don't count toward the weekly goal. */
+function Prep({ running }: { running: NonNullable<FocusStateDto["running"]> }) {
+  const now = useNow(5000);
+  const left = prepLeft(running, now);
+  if (left <= 0) return null;
+  return (
+    <ProgressBar className="mt-2" value={GOAL_PREP_MIN - left} max={GOAL_PREP_MIN} tone="accent" />
   );
 }
 
@@ -346,6 +472,7 @@ function Actions({
               targetMin={st.running.targetMin}
               className="text-[28px] leading-none font-semibold"
             />
+            <Prep running={st.running} />
           </div>
           <button
             type="button"
@@ -421,12 +548,16 @@ function FocusScreen() {
         <>
           <div className="mt-2">
             <SleepPicker st={st} />
+            <Night st={st} sleep={d.sleep.find((x) => x.date === st.date)} />
           </div>
           <div className="mt-6">
             <Summary d={d} st={st} />
           </div>
           <div className="mt-8">
             <Totals st={st} />
+          </div>
+          <div className="mt-6">
+            <WeekGoal st={st} />
           </div>
           <Entries entries={today} effects={effects} onEdit={setEditing} />
         </>

@@ -58,9 +58,30 @@ describe("focus tracker", () => {
     ).toEqual([
       { metric: "focus.deep_min", value: 120 },
       { metric: "focus.deep_sessions", value: 2 },
+      { metric: "focus.goal_sessions", value: 2 },
+      { metric: "focus.goal_min", value: 90 },
       { metric: "focus.moderate_min", dimension: "podcast", value: 45 },
       { metric: "focus.moderate_min", dimension: "", value: 15 },
       { metric: "focus.unfocus_min", value: 30 },
+    ]);
+  });
+
+  it("rolls up calls, relaxation and naps, and skips short deep sessions for the goal", () => {
+    const m = 60_000;
+    const e = (kind: "deep" | "call" | "relax" | "nap", min: number) => ({
+      value: null,
+      occurredAt: 0,
+      endedAt: min * m,
+      data: { kind },
+    });
+    expect(
+      TRACKERS.focus.metrics([e("deep", 10), e("call", 30), e("relax", 20), e("nap", 25)]),
+    ).toEqual([
+      { metric: "focus.deep_min", value: 10 },
+      { metric: "focus.deep_sessions", value: 1 },
+      { metric: "focus.call_min", value: 30 },
+      { metric: "focus.relax_min", value: 20 },
+      { metric: "focus.nap_min", value: 25 },
     ]);
   });
 });

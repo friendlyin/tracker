@@ -18,6 +18,8 @@ export const workoutSettingsSchema = z.object({
   workoutsPerWeek: z.number().int().min(1).max(7).default(3),
   /** Only full body for now; upper/lower and focus modes are in the backlog. */
   programMode: z.enum(["full_body"]).default("full_body"),
+  /** Start the rest timer when a set is logged. */
+  restTimer: z.boolean().default(true),
 });
 
 export type WorkoutSettings = z.infer<typeof workoutSettingsSchema>;
@@ -25,6 +27,7 @@ export type WorkoutSettings = z.infer<typeof workoutSettingsSchema>;
 export const workoutSettingsPatchSchema = z.object({
   targets: z.partialRecord(z.enum(MUSCLE_GROUPS), sets).optional(),
   workoutsPerWeek: z.number().int().min(1).max(7).optional(),
+  restTimer: z.boolean().optional(),
 });
 
 export type WorkoutSettingsPatch = z.infer<typeof workoutSettingsPatchSchema>;
@@ -63,6 +66,7 @@ export function applyWorkoutSettingsPatch(
     ...current,
     targets: { ...current.targets, ...patch.targets },
     workoutsPerWeek: patch.workoutsPerWeek ?? current.workoutsPerWeek,
+    restTimer: patch.restTimer ?? current.restTimer,
   };
 }
 

@@ -10,6 +10,7 @@ import {
 } from "../../../shared/focus/settings";
 import type { FocusEntryDto, FocusInputsDto } from "../../../shared/focus/types";
 import { uuidv7 } from "../../../shared/id";
+import { withNights, zonedInstant } from "../../../shared/schedule";
 import { isoInZone, localDate } from "../../../shared/time";
 import { api, deviceTimeZone, queueWrite } from "../../lib/api";
 import { useNow } from "../../lib/useNow";
@@ -184,17 +185,25 @@ export function useDeleteFocus() {
 }
 
 /** Sets the sleep quality of the current focus day. */
+/** Sets the day's sleep quality (a tap overrides WHOOP) and, optionally, when the user woke up. */
 export function useSetSleep() {
   return useFocusWrite(
-    (v: { quality: SleepQuality; date: string }) =>
+    (v: { quality: SleepQuality; date: string; wakeTime?: string }) =>
       queueWrite("/focus/sleep", { method: "PUT", body: v }),
     (d, v) => {
       const existing = d.sleep.find((s) => s.date === v.date);
       const now = Date.now();
+      const wakeAt = v.wakeTime ? zonedInstant(v.date, v.wakeTime, d.tz) : existing?.wakeAt;
+      const patch = {
+        quality: v.quality,
+        source: "app" as const,
+        ...(wakeAt !== undefined ? { wakeAt } : {}),
+      };
       const sleep = existing
-        ? d.sleep.map((s) => (s.date === v.date ? { ...s, quality: v.quality } : s))
-        : [...d.sleep, { id: uuidv7(now), date: v.date, quality: v.quality, setAt: now }];
-      return { ...d, sleep };
+        ? d.sleep.map((s) => (s.date === v.date ? { ...s, ...patch } : s))
+        : [...d.sleep, { id: uuidv7(now), date: v.date, setAt: now, ...patch }];
+      const { days: _, ...schedule } = d.schedule;
+      return { ...d, sleep, schedule: withNights(schedule, sleep) };
     },
   );
 }

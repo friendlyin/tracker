@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { uuidv7 } from "../../shared/id";
+import { SEED_REST, SEED_UNILATERAL } from "../../shared/workouts/rest";
 import { SEED_EXERCISES } from "../../shared/workouts/seed";
 import { chunkRows, type Db } from "../db";
 import { exercise, exerciseMuscle, type User, user, userSetting } from "../db/schema";
@@ -43,6 +44,8 @@ export async function seedExercises(db: Db, userId: string, now: number, seeds =
       recSets: s.sets,
       recRepsMin: s.reps[0],
       recRepsMax: s.reps[1],
+      restSec: SEED_REST[s.key] ?? null,
+      unilateral: SEED_UNILATERAL.has(s.key),
       seedKey: s.key,
       createdAt: now,
       updatedAt: now,
@@ -52,7 +55,7 @@ export async function seedExercises(db: Db, userId: string, now: number, seeds =
     }
   });
   const statements = [
-    ...chunkRows(exRows, 11).map((rows) => db.insert(exercise).values(rows)),
+    ...chunkRows(exRows, 13).map((rows) => db.insert(exercise).values(rows)),
     ...chunkRows(muscleRows, 4).map((rows) => db.insert(exerciseMuscle).values(rows)),
   ];
   const [first, ...rest] = statements;

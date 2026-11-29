@@ -34,7 +34,7 @@ export interface EntryInput<D> {
   value: number | null;
   note?: string | null;
   data: D;
-  source: "app" | "mcp";
+  source: "app" | "mcp" | "whoop";
 }
 
 export type EntryPatch<D> = Partial<Omit<EntryInput<D>, "id" | "source">>;

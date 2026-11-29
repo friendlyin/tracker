@@ -1,6 +1,7 @@
-import type { SessionKind } from "../../../shared/focus/schemas";
+import { isRestore, type SessionKind } from "../../../shared/focus/schemas";
 import type { FocusInputsDto, FocusStateDto } from "../../../shared/focus/types";
 import type { LevelState } from "../../../shared/level/engine";
+import { useVariant } from "../../dev/variants";
 import { fmtDuration, fmtElapsed } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
 import { cx } from "../../ui/cx";
@@ -14,7 +15,10 @@ const MIN = 60_000;
 export const KIND_LABEL: Record<SessionKind, string> = {
   deep: "Deep",
   moderate: "Moderate",
+  call: "Call",
   unfocus: "Unfocus",
+  relax: "Relax",
+  nap: "Nap",
   other: "Other",
 };
 
@@ -33,7 +37,7 @@ export const energyTone = (state: LevelState) => (state === "ok" ? undefined : "
 /** "↓ 40 in 1 h 20" (or "↑ 60 in 12 min" while resting). */
 function nextLine(st: FocusStateDto, now = Date.now()): string | null {
   if (!st.next) return null;
-  const rising = st.running?.kind === "unfocus";
+  const rising = !!st.running && isRestore(st.running.kind);
   return `${rising ? "↑" : "↓"} ${st.next.level} in ${fmtDuration(st.next.reachedAt - now)}`;
 }
 
@@ -86,15 +90,18 @@ export function Summary({ d, st }: P) {
   );
 }
 
-/** Today's minutes per tier. */
+/** Today's minutes per tier; calls, relaxation and naps only once there are some. */
 export function Totals({ st }: { st: FocusStateDto }) {
   const cols = [
     { label: KIND_LABEL.deep, min: st.deepMin, extra: st.deepSessions || null },
     { label: KIND_LABEL.moderate, min: st.moderateMin, extra: null },
     { label: KIND_LABEL.unfocus, min: st.unfocusMin, extra: null },
-  ];
+    { label: KIND_LABEL.call, min: st.callMin, extra: null, optional: true },
+    { label: KIND_LABEL.relax, min: st.relaxMin, extra: null, optional: true },
+    { label: KIND_LABEL.nap, min: st.napMin, extra: null, optional: true },
+  ].filter((c) => !c.optional || c.min > 0);
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-x-2 gap-y-4">
       {cols.map((c) => (
         <div key={c.label}>
           <div className="num text-[20px] leading-none font-semibold">
@@ -106,6 +113,63 @@ export function Totals({ st }: { st: FocusStateDto }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** This week's deep focus goal. Variant `focus.goal`: a bar, or one dot per session. */
+export function WeekGoal({ st }: { st: FocusStateDto }) {
+  const goal = st.week.goal;
+  const View = useVariant("focus.goal", { bar: GoalBar, dots: GoalDots });
+  if (!goal) return null;
+  const done = goal.unit === "sessions" ? st.week.sessions : st.week.minutes;
+  return <View done={done} target={goal.target} unit={goal.unit} />;
+}
+
+type GoalProps = { done: number; target: number; unit: "sessions" | "minutes" };
+
+const goalText = ({ done, target, unit }: GoalProps) =>
+  unit === "sessions"
+    ? `${done}/${target}`
+    : `${fmtDuration(done * MIN)} / ${fmtDuration(target * MIN)}`;
+
+function GoalBar(p: GoalProps) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-[13px]">
+        <span className="text-ink-2">Deep this week</span>
+        <span className="num">{goalText(p)}</span>
+      </div>
+      <ProgressBar
+        className="mt-2"
+        value={p.done}
+        max={p.target}
+        tone={p.done >= p.target ? "ok" : "accent"}
+      />
+    </div>
+  );
+}
+
+function GoalDots(p: GoalProps) {
+  // Minutes have too many units for dots: ten steps of the target.
+  const n = p.unit === "sessions" ? p.target : 10;
+  const filled = p.unit === "sessions" ? p.done : Math.floor((p.done / p.target) * 10);
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-[13px] text-ink-2">Deep this week</span>
+      <div className="flex flex-1 flex-wrap gap-1.5">
+        {Array.from({ length: Math.min(n, 30) }, (_, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions
+            key={i}
+            className={cx(
+              "size-2.5 rounded-full",
+              i < filled ? (p.done >= p.target ? "bg-ok" : "bg-accent") : "bg-surface",
+            )}
+          />
+        ))}
+      </div>
+      <span className="num text-[13px]">{goalText(p)}</span>
     </div>
   );
 }

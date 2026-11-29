@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { METRICS } from "../../shared/metrics/registry";
+import { withNights } from "../../shared/schedule";
 import { addDays, localDate } from "../../shared/time";
 import { atCapMinutes, waterState } from "../../shared/water/model";
 import type { LogWaterInput } from "../../shared/water/schemas";
@@ -14,6 +15,7 @@ import type { WaterEntryDto, WaterInputsDto, WaterStateDto } from "../../shared/
 import type { Db } from "../db";
 import { type EntryRow, entry } from "../db/schema";
 import { checkRange, deleteEntry, listEntries, logEntry, parseTime } from "./entries";
+import { sleepDto } from "./focus";
 import { type ClosedDayRollup, type DayUser, finalizeClosedDays, refinalize } from "./levels";
 import { replaceMetrics } from "./metrics";
 import { getSetting, putSetting } from "./users";
@@ -125,11 +127,17 @@ export async function getWaterInputs(
 ): Promise<WaterInputsDto> {
   await finalizeClosedDays(db, u, rollup(db, u), now);
   const today = localDate(now, u.tz);
-  const [settings, rows] = await Promise.all([
+  const [settings, rows, nights] = await Promise.all([
     getWaterSettings(db, u.id),
     listEntries(db, u.id, "water", { from: addDays(today, -1), to: today }),
+    listEntries(db, u.id, "sleep", { from: addDays(today, -2), to: today }),
   ]);
-  return { tz: u.tz, schedule: u.schedule, settings, entries: rows.map(toDto) };
+  return {
+    tz: u.tz,
+    schedule: withNights(u.schedule, nights.map(sleepDto)),
+    settings,
+    entries: rows.map(toDto),
+  };
 }
 
 export async function getWaterState(db: Db, u: DayUser, now = Date.now()) {

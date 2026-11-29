@@ -13,6 +13,10 @@ export interface ExerciseDto {
   recRepsMin: number;
   recRepsMax: number;
   muscles: { group: MuscleGroup; contribution: number }[];
+  /** Rest after each set as set (null: the default), and the rest that applies (seconds). */
+  restSec: number | null;
+  rest: number;
+  unilateral: boolean;
   archived: boolean;
   custom: boolean;
   /** Working sets in the last 8 weeks / ever; used for "most used first". */
@@ -29,6 +33,8 @@ export interface SetDto {
   reps: number;
   weightKg: number | null;
   performedAt: number;
+  /** The rest timer after this set in seconds (0 or null: none). */
+  restSec: number | null;
 }
 
 export interface WorkoutDto {

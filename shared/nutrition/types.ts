@@ -17,7 +17,7 @@ export interface MealDto {
   carbsG: number | null;
   items: MealItem[];
   note: string | null;
-  source: "app" | "mcp";
+  source: "app" | "mcp" | "whoop";
 }
 
 /** One day's budget without the meal list (home widget). */

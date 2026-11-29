@@ -47,7 +47,7 @@ const focus = (entries: FocusEntryDto[]): FocusInputsDto => ({
   sleep: [{ id: "s", date: "2026-11-18", quality: "good", setAt: at("2026-11-18T07:05:00Z") }],
 });
 
-const off = { timers: false };
+const off = { timers: false, rest: true };
 
 describe("notification plan", () => {
   it("reminds when water reaches the cap and when it gets urgent", () => {
@@ -94,7 +94,7 @@ describe("notification plan", () => {
     const ev = notificationPlan({
       now: at("2026-11-18T08:05:00Z"),
       focus: focus([session({ kind: "moderate", targetMin: 10, habitId: "h" })]),
-      notify: { timers: true },
+      notify: { timers: true, rest: true },
       habitNames: { h: "Meditation" },
     });
     const t = ev.find((e) => e.type === "timer:f");
@@ -135,5 +135,35 @@ describe("sending", () => {
     const sent = { a: at("2026-11-18T10:00:00Z") };
     expect(nextDue([ev("a", "2026-11-18T10:02:00Z")], sent)).toBeNull();
     expect(nextDue([ev("a", "2026-11-18T14:00:00Z")], sent)).toBe(at("2026-11-18T14:00:00Z"));
+  });
+});
+
+describe("rest between sets", () => {
+  it("sends the end of the rest up to 30 s early, so the minute cron is never far off", () => {
+    const endsAt = at("2026-11-18T18:00:40Z");
+    const ev = notificationPlan({
+      now: at("2026-11-18T17:59:30Z"),
+      notify: { timers: true, rest: true },
+      rest: { setId: "s1", exerciseId: "e1", exercise: "Leg press", endsAt },
+    });
+    expect(ev).toEqual([
+      expect.objectContaining({
+        type: "rest:s1",
+        at: endsAt,
+        dueAt: endsAt - 30_000,
+        title: "Rest over",
+        body: "Leg press",
+        url: "/workouts/exercise/e1",
+      }),
+    ]);
+  });
+
+  it("follows the switch", () => {
+    const ev = notificationPlan({
+      now: 0,
+      notify: { timers: true, rest: false },
+      rest: { setId: "s1", exerciseId: "e1", exercise: "x", endsAt: 1000 },
+    });
+    expect(ev).toEqual([]);
   });
 });

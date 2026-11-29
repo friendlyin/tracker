@@ -113,13 +113,55 @@ function FocusSettingsScreen() {
             onChange={(q) => set({ defaultSleep: q })}
           />
 
+          <SectionLabel>Deep focus goal per week</SectionLabel>
+          <Segmented<"off" | "sessions" | "minutes">
+            value={s.goal?.unit ?? "off"}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "sessions", label: "Sessions" },
+              { value: "minutes", label: "Minutes" },
+            ]}
+            onChange={(u) =>
+              set({
+                goal:
+                  u === "off"
+                    ? null
+                    : {
+                        unit: u,
+                        target: s.goal?.unit === u ? s.goal.target : u === "sessions" ? 5 : 600,
+                      },
+              })
+            }
+          />
+          {s.goal && (
+            <div className="mt-3">
+              <Stepper
+                label="Weekly goal"
+                unit={s.goal.unit === "sessions" ? "sessions of 15+ min" : "min past the first 15"}
+                step={s.goal.unit === "sessions" ? 1 : 30}
+                min={1}
+                max={10_000}
+                value={s.goal.target}
+                onChange={num((n) =>
+                  s.goal ? { goal: { unit: s.goal.unit, target: Math.round(n) } } : {},
+                )}
+              />
+            </div>
+          )}
+
           <SectionLabel>Drain per hour</SectionLabel>
           <div className="space-y-3">
-            {(["baseline", "moderate", "deep"] as const).map((k) => (
+            {(["baseline", "moderate", "deep", "call"] as const).map((k) => (
               <Stepper
                 key={k}
                 label={`${k} drain`}
-                unit={k === "baseline" ? "per hour, ordinary" : `per hour, ${k} focus`}
+                unit={
+                  k === "baseline"
+                    ? "per hour, ordinary"
+                    : k === "call"
+                      ? "per hour, calls"
+                      : `per hour, ${k} focus`
+                }
                 step={1}
                 min={0}
                 max={100}
@@ -151,6 +193,19 @@ function FocusSettingsScreen() {
               value={s.restoreFloor}
               onChange={num((n) => ({ restoreFloor: n }))}
             />
+            {(["relax", "nap"] as const).map((k) => (
+              <Stepper
+                key={k}
+                label={`${k} boost`}
+                unit={k === "relax" ? "× faster, deep relaxation" : "× faster, power nap"}
+                step={0.5}
+                min={1}
+                max={10}
+                decimal
+                value={s.boost[k]}
+                onChange={num((n) => ({ boost: { [k]: n } }))}
+              />
+            ))}
           </div>
 
           <SectionLabel>At or below</SectionLabel>

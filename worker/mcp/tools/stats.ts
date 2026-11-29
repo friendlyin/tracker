@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { ALL_METRICS, metricDef } from "../../../shared/metrics/registry";
 import { metricsQuery, rangeQuery } from "../../../shared/metrics/schemas";
 import { localDateSchema } from "../../../shared/nutrition/schemas";
-import { exercise } from "../../db/schema";
+import { exercise, habit } from "../../db/schema";
 import * as svc from "../../services/stats";
 import { type McpCtx, tool } from "../util";
 
@@ -16,7 +16,7 @@ export function registerStatsTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "list_metrics", {
     description:
-      "The metrics the app keeps per day, across all features: id, label, unit, how days combine into weeks/months (aggregation), which direction is better, the dimension (muscle group, exercise id, focus tag) and the metric holding its target. Use the ids with get_metrics.",
+      "The metrics the app keeps per day, across all features: id, label, unit, how days combine into weeks/months (aggregation), which direction is better, the dimension (muscle group, exercise id, focus tag, habit id, score block) and the metric holding its target. Use the ids with get_metrics.",
     input: z.object({}),
     readOnly: true,
     run: async () => ALL_METRICS,
@@ -24,26 +24,36 @@ export function registerStatsTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "get_metrics", {
     description:
-      "Values of one or more metrics (ids from list_metrics) for a local date range (at most 400 days), per day, week (Monday start) or month. Each row has the bucket's first day, the value combined by the metric's aggregation, and the days with data. Days without a row have no data (0 for counts, intake and minutes). Exercise dimensions come with the exercise name.",
+      "Values of one or more metrics (ids from list_metrics) for a local date range (at most 400 days), per day, week (Monday start) or month. Each row has the bucket's first day, the value combined by the metric's aggregation, and the days with data. Days without a row have no data (0 for counts, intake and minutes). Exercise and habit dimensions come with their name.",
     input: metricsQuery.extend({ metrics: z.array(z.string()).min(1).max(30) }),
     readOnly: true,
     run: async ({ metrics, ...q }) => {
       const res = await svc.getMetrics(db, u, { ...q, metrics });
-      const exIds = [
+      const ids = (dim: "exercise" | "habit") => [
         ...new Set(
-          res.rows
-            .filter((r) => metricDef(r.metric)?.dimension === "exercise")
-            .map((r) => r.dimension),
+          res.rows.filter((r) => metricDef(r.metric)?.dimension === dim).map((r) => r.dimension),
         ),
       ];
+      const exIds = ids("exercise");
+      const habitIds = ids("habit");
       const names = new Map(
         exIds.length
           ? (
               await db
                 .select({ id: exercise.id, name: exercise.name })
                 .from(exercise)
-                .where(inArray(exercise.id, exIds))
+                .where(and(eq(exercise.userId, userId), inArray(exercise.id, exIds)))
             ).map((e) => [e.id, e.name])
+          : [],
+      );
+      const habitNames = new Map(
+        habitIds.length
+          ? (
+              await db
+                .select({ id: habit.id, name: habit.name })
+                .from(habit)
+                .where(and(eq(habit.userId, userId), inArray(habit.id, habitIds)))
+            ).map((h) => [h.id, h.name])
           : [],
       );
       return {
@@ -59,6 +69,7 @@ export function registerStatsTools(server: McpServer, ctx: McpCtx) {
             bucket: r.bucket,
             ...(r.dimension ? { dimension: r.dimension } : {}),
             ...(names.has(r.dimension) ? { exercise: names.get(r.dimension) } : {}),
+            ...(habitNames.has(r.dimension) ? { habit: habitNames.get(r.dimension) } : {}),
             value: round(value),
             days: r.days,
           };

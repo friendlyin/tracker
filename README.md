@@ -23,9 +23,11 @@ Built for one person or a household: each person has their own account and sees 
 | Focus energy ✅ | Focus energy drains with work and information intake, refills with deliberate unfocus and sleep. The app prompts you to unfocus before you run out. | 5 |
 | Stats ✅ | One engine for all charts: any period, per feature or everything on one screen; strength progress per exercise and muscle group. | 7 |
 | Offline logging ✅ | Log sets in a gym with no signal; the app syncs later. | 8 |
-| WHOOP | Sleep, recovery and workouts from your WHOOP. | 9 |
-| Habits ✅ | Your own habits on chosen weekdays: a check, minutes (with a countdown timer that can count as focus), a count or an amount. | 10 |
+| Habits ✅ | Your own habits on chosen weekdays or as weekly goals: a check, minutes (with a countdown timer that can count as focus), a count or an amount. Log missed days later; completion and streaks in stats. | 10, 12 |
 | Mood | Mood check-ins. | 11 |
+| Goals and timers ✅ | Calls drain focus energy fastest; deep relaxation and power naps restore it faster. A weekly deep focus goal. A rest timer between sets. | 12 |
+| Weekly score ✅ | Points and a level for the week from calories, protein, water, sets, deep focus and habits; history per week. | 13 |
+| WHOOP ✅ | On-demand sync: real wake and bed times, recovery sets the day's energy, naps and relaxation heart rate. | 14 |
 
 ## How it works
 
@@ -34,7 +36,7 @@ Built for one person or a household: each person has their own account and sees 
             │  HTTPS                                   │  MCP over HTTPS (OAuth)
             ▼                                          ▼
  ┌──────────────────── Cloudflare Worker (your account) ─────────────────────┐
- │  static PWA   ·   /api (Hono)   ·   /mcp (MCP server)   ·   cron (WHOOP) │
+ │  static PWA   ·   /api (Hono)   ·   /mcp (MCP server)   ·   cron (pushes)│
  └───────────────────────────────────┬───────────────────────────────────────┘
                                      ▼
                       D1 database (SQLite, your account)

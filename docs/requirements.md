@@ -6,7 +6,8 @@ Mobile-first, minimal, data-first UI (see principles in [CLAUDE.md](../CLAUDE.md
 Claude reads and writes data through the app's MCP server.
 
 **Priority:** workouts → nutrition (kcal/protein) → water → focus energy, all built and used locally
-first. Then deploy to Cloudflare and connect Claude, then stats, offline, WHOOP, habits, mood.
+first. Then deploy to Cloudflare and connect Claude, then stats, offline, habits, goals and timers,
+a weekly score, WHOOP, mood.
 
 **Order of work**
 
@@ -21,9 +22,12 @@ first. Then deploy to Cloudflare and connect Claude, then stats, offline, WHOOP,
 | 6 | Deploy to Cloudflare, login, connect Claude | ✅ |
 | 7 | Stats engine and Overview | ✅ |
 | 8 | Offline-proof logging | ✅ |
-| 9 | WHOOP | |
+| 9 | (WHOOP, moved to 14) | |
 | 10 | Habits | ✅ |
 | 11 | Mood and emotions | |
+| 12 | Goals and timers | ✅ |
+| 13 | Weekly score | ✅ |
+| 14 | WHOOP | ✅ |
 
 Until iteration 6 everything runs locally (`pnpm dev`, local D1, dev user). The phone can open the dev
 server over the home network for testing (`pnpm dev --host`), but the PWA is installed for real only
@@ -37,7 +41,7 @@ after the deploy.
 - **Timezones:** the user's day follows the device's current timezone, so travel works.
 - **Units:** kg, ml, kcal, grams. The week starts on Monday.
 - **Day schedule:** one user setting, wake time and sleep time (default 07:00–23:00). Water and focus
-  both use it for their day/night behaviour. Once WHOOP is connected (iteration 9), actual sleep and
+  both use it for their day/night behaviour. Once WHOOP is connected (iteration 14), actual sleep and
   wake times replace these defaults day by day.
 - **MCP:** the app exposes an authenticated MCP server so Claude can read data (for insights) and
   write data (meals, exercises, targets, etc.).
@@ -718,16 +722,9 @@ on the phone.
 - Push works only in the app added to the Home Screen (iOS 16.4+), and each device enables it from a
   tap.
 
-## Iteration 9: WHOOP integration
+## Iteration 9: WHOOP
 
-Each user connects their own WHOOP via OAuth. Sync recovery, sleep, strain/cycles and workouts via cron
-plus webhooks. Uses:
-- show key numbers on home
-- WHOOP sleep sets the focus-energy start and ceiling (replaces the manual good / ok / bad)
-- WHOOP sleep and wake times replace the default day schedule
-- WHOOP workouts suggest the day type
-
-WHOOP data is exposed through our MCP for cross-feature insights.
+Moved to iteration 14, after goals and the weekly score.
 
 ## Iteration 10: Habits ✅
 
@@ -792,6 +789,231 @@ Quick check-ins built on the tracking engine:
 
 Trends come from the stats engine. Claude can correlate mood with sleep, workouts and focus via MCP.
 
+## Iteration 12: Goals and timers ✅
+
+Better inputs for planning: new kinds of focus sessions, a weekly deep focus goal, weekly habit goals,
+habits for past days and habit stats, a rest timer between sets, and a fix for typed numbers.
+
+**Typed numbers**
+- Every `Stepper` field kept the value inside [min, max] on each keystroke, so typing 120 into a field
+  with min 10 gave 1020 ("1" became "10"). The field now keeps what is typed while it has focus,
+  sends only valid values, and clamps on blur (`src/ui/stepperText.ts`).
+
+**Focus kinds**
+- New kinds: **call** (calls and meetings) drains fastest; **relax** (deep relaxation, NSDR) and
+  **nap** (power nap) restore faster than an unfocus break.
+
+  | Kind | Default |
+  |---|---|
+  | call | drains 18 per hour (deep 12) |
+  | relax | restores 2× the unfocus curve |
+  | nap | restores 3× the unfocus curve |
+
+- Only the first rule that applies counts: nap, relax, unfocus, call, deep, moderate, baseline.
+  Rest kinds pause the baseline like unfocus. Settings: `drain.call`, `boost.relax`, `boost.nap`.
+- Start sheet: deep, moderate (and its tags) and call use the length picked at the top; unfocus,
+  relax and nap each remember their own length (relax and nap 20 min), shown on a button beside
+  them that cycles 10 / 15 / 20 / 25 / 30 / ∞.
+- A time habit can count as any kind.
+- Metrics: `focus.call_min`, `focus.relax_min`, `focus.nap_min`.
+
+**Weekly deep focus goal**
+- Focus settings: `goal` = { unit sessions | minutes, target } or off.
+- The first 15 minutes of a deep session are preparation: a session shorter than that does not count;
+  a longer one counts as one session and its minutes past the first 15 (60 min → 45). The whole
+  session still drains energy as deep focus. Deep sessions of time habits count too.
+- Focus screen: this week's progress under the totals; the running deep timer shows a bar until
+  minute 15.
+- Rollups (`shared/focus/goal.ts`, written by the focus tracker): `focus.goal_sessions`,
+  `focus.goal_min`. Migration 0006 backfills them for earlier sessions.
+- The PWA gets the week's progress before today from the rollups (`FocusInputsDto.week`) and adds
+  today's sessions live (a running one included).
+
+**Weekly habit goals**
+- A habit is planned on weekdays (as before) or **per week**:
+  - **days done:** on N days a week the day's target is met (a check: done that day);
+  - **total:** the week's sum reaches the target: times (check), count, minutes or amount. It has no
+    daily target.
+- A weekly "days done" habit becomes due today when the days left are just enough for the days still
+  needed; until then it sits below today's habits with its week progress (`2/3 days`, `45/120 min`).
+- A weekly total's timer counts down what is left of the week.
+- Migration 0006: `habit.period`, `week_measure`, `week_target`.
+
+**Past days**
+- The habits screen picks a day back to the first habit's creation; no future days. Logging for a
+  past day counts at noon that day; a time habit takes minutes there, not a timer.
+- `log_habit` takes `date`.
+
+**Habit stats** (`/habits/stats`)
+- Each habit has units: a due day of a day habit, or a week of a weekly habit (counted on its
+  Sunday). A unit's `done` is 0–1, so partial progress counts partly. Completion over a period is
+  Σdone / Σdue, which does not depend on how many habits there are.
+- Rollups written once a day is over (`habits.finalized`, `worker/services/habitStats.ts`):
+  `habit.due`, `habit.done` (dimension: habit) and `habits.attainment` (the day's mean, %). Finished
+  days keep their numbers when a habit changes later; a write to a finished day rewrites it.
+- The screen: habits done per day (bars), then per habit its completion, current and best streak,
+  and a calendar (day habits) or a square per week (weekly habits). Today and this week count only
+  once fully done. The Overview and the day view have a habits row.
+- Pure logic: `shared/habits/attainment.ts`.
+
+**Rest timer**
+- Each exercise has a rest after each set (`exercise.rest_sec`, null = a default by kind of exercise)
+  and a one-sided flag (`exercise.unilateral`). One logged set covers both sides, so the timer starts
+  when the set is logged; one-sided exercises rest less, because each side rested while the other
+  worked. A warm-up rests half (at least 30 s).
+
+  | Rest | Library exercises |
+  |---|---|
+  | 180 s | heavy barbell compounds (bench, squats, deadlifts, overhead press, barbell row, close-grip bench) |
+  | 120 s | other compounds (dumbbell and machine presses, dip, pull-up, pulldown, cable row, leg press, hip thrust) |
+  | 90 s | one-sided compounds (Bulgarian split squat, one-arm row) and isolation (fly, leg extension and curl, curls, triceps) |
+  | 60 s | lateral raise, rear delt fly, face pull, core, calves |
+  | 45 s | default for one-sided isolation |
+
+- No new state: the client stores the rest on the set it logs (`workout_set.rest_sec`; 0 when the
+  timer is off in workout settings). The rest ends at `performedAt + rest_sec` while that set is the
+  last of the active workout. ±15 s and Skip are set updates through the outbox.
+- It runs beside a focus or habit timer. The exercise screen and the workouts screen show it; at zero
+  the app chimes, and a "Rest over" push is sent (Settings → Notifications, on). The cron runs once a
+  minute, so the push is sent from 30 s before the end (at most about 30 s off).
+- Variant `workouts.rest`: a bar above the logger, or a large countdown in its place.
+
+**MCP**
+
+| MCP tool | Change |
+|---|---|
+| `log_focus_session` | tier adds `call` |
+| `log_unfocus` | `kind`: unfocus, relax or nap |
+| `start_focus` | kinds call, relax, nap |
+| `get_focus_state` | minutes per kind; `week`: the goal and this week's progress |
+| `get/set_focus_settings` | `drain.call`, `boost`, `goal` |
+| `create_habit` / `update_habit` / `list_habits` | `period`, `weekMeasure`, `weekTarget` |
+| `get_habits_day` | weekly progress |
+| `log_habit` | `date` for a past day |
+| `get_habit_stats(from, to)` | new: completion and streaks per habit |
+| `list_exercises` / `create_exercise` / `update_exercise` | `restSec`, `unilateral` |
+| `get/set_workout_settings` | `restTimer` |
+
+**Variants to pick on the phone:** `focus.goal` (bar or dots), `habits.day` (week strip or day
+pager), `workouts.rest` (bar or large countdown).
+
+## Iteration 13: Weekly score ✅
+
+A score that pushes toward following all the plans at once. It restarts each Monday: points from 0
+to 1000 and a level from 1 to 5 for the week, and a history of points per week.
+
+**Blocks** (`shared/score/model.ts`; a new feature adds one)
+
+| Block | Measures | Score |
+|---|---|---|
+| Calories | each finished day's kcal against that day's target | 1 up to 5 % over (under is fine), then down to 0 at 25 % over |
+| Protein | each finished day's protein against the target | 1 from 95 % (more is fine), down to 0 at 50 % |
+| Water | each finished day's intake against the target | same as protein |
+| Sets | Σ min(done, target) over the muscle groups against Σ target | 1 from 95 %, down to 0 at none |
+| Deep focus | this week's progress against the weekly goal (iteration 12) | done / goal; off without a goal |
+| Habits | the mean of each habit's attainment (units, iteration 12) | does not depend on how many habits there are; off without habits |
+
+- Day blocks average the finished days. A finished day with nothing logged counts as 0 (setting).
+  Today counts only once it already scores 1, and calories only once the day is over, so an
+  unfinished day never lowers the score.
+- Week blocks score progress so far against the whole week's target, so they climb during the week.
+- Days without meals or water still have a target: the nutrition target of their day type (rest
+  unless there was a workout or an override) and the water target.
+- Points = 1000 × the weighted mean of the blocks that apply. Levels start at 500 / 700 / 850 / 950.
+
+**Settings** (`/score/settings`, `user_setting` key `score`): a weight 0–3 per block (0 turns it
+off), how far over the kcal target still counts and where it reaches 0, the protein and water floor,
+whether a day with nothing logged counts as 0, and the level thresholds. New settings apply from the
+running week.
+
+**Screens**
+- Home tile "Week": points so far and the level. Variant `score.tile`: a 0–1000 bar, or one thin
+  bar per block.
+- `/score`: the week (paged back with ‹ ›), its points and level, and per block its share of the
+  points and what it measured (`4/6 days`, `34/90`, `2/4`, `75%`); then a bar per week for the last
+  12 weeks (tap twice to open a week).
+
+**MCP**
+
+| MCP tool | Service function |
+|---|---|
+| `get_week_score(week?)` | `getWeekScore` |
+| `list_week_scores(from, to)` | `listWeekScores` |
+| `get_score_settings` / `set_score_settings` | `getScoreSettings` / `setScoreSettings` |
+
+`score.points` and `score.block` (dimension: block) are also metrics for `get_metrics`.
+
+**Implementation notes**
+- The running week is computed on every read from the rollups (one query for the week's metrics,
+  plus day-type overrides, habits and settings), so it needs no table.
+- Finished weeks are written to `metric_daily` on their Monday (`score.points`, `score.block` 0–100),
+  at most 4 weeks back at once (`score.finalized`).
+- Every rollup write records the earliest day it touched in `user_setting` key `score.dirty`, in the
+  same batch (no extra round trip). The next score read writes the finished weeks from there again,
+  so a meal or habit logged later for a past week updates that week's points.
+- `get_metrics` now names habit dimensions, and its name lookups filter by user.
+
+## Iteration 14: WHOOP ✅
+
+Each person connects their own WHOOP and syncs on demand with a button on the home screen. WHOOP
+fills in what was set by hand: the real wake and bed time, and how well the user recovered.
+
+**What WHOOP's API offers** (v2)
+- Sleep: start and end, nap or not, stages (light, deep, REM, awake), performance, efficiency and
+  consistency %, respiratory rate, sleep need and debt.
+- Recovery: recovery %, HRV (RMSSD), resting heart rate, SpO₂, skin temperature.
+- Cycle (a physiological day): strain, energy, average and max heart rate.
+- Workouts and activities: sport, strain, average and max heart rate, time per heart-rate zone.
+- Not available: continuous heart rate during the day, and the Stress Monitor. iOS Safari has no Web
+  Bluetooth, so the strap's live heart rate cannot be read either.
+
+**Built**
+- **Connect** in Settings → WHOOP (connect, disconnect, last sync). Setup: cloudflare-setup.md Part
+  C. Without the WHOOP secrets the section is hidden and nothing changes.
+- **Sync** with the round-arrows button in the home header (only when connected). It reads from the
+  last sync minus 2 days (the first sync: 3 days). No cron or webhooks yet.
+- **Real nights.** Each morning's wake time and the bedtime before it go on that day's sleep entry.
+  The day schedule (`DaySchedule.days`) uses them instead of the default wake and sleep time, so water
+  and focus energy follow the real night. Without WHOOP, the wake time can be set by hand under the
+  sleep picker.
+- **Start energy from recovery.** The day's start and ceiling are interpolated by recovery: as after
+  bad sleep at 33 % or less, ok at 66 %, good from 90 % (focus settings `recovery`). The sleep quality
+  shows WHOOP's band (red bad, yellow ok, green good). A tap on good / ok / bad (or Claude's
+  `set_sleep_quality`) overrides it for that day.
+- **Naps.** A WHOOP nap becomes a nap session (it restores energy like one), unless a session logged
+  in the app overlaps it; then its stages are attached to that session.
+- **Relaxation.** A WHOOP activity (e.g. Meditation, started with a relax session) that overlaps a
+  rest session adds its average and max heart rate and the morning's resting heart rate to it. The
+  session shows "57 bpm (resting 52)". `focus.relax_hr_delta` (average minus resting, lower is calmer)
+  is charted in focus stats, so sessions can be compared over time.
+- **Metrics:** `whoop.recovery`, `whoop.hrv_ms`, `whoop.rhr`, `whoop.sleep_min`,
+  `whoop.sleep_performance`, `whoop.strain`. Focus stats show recovery, HRV and sleep once there is
+  data; the Overview shows recovery.
+
+**MCP**
+
+| MCP tool | Service function |
+|---|---|
+| `sync_whoop` | `syncWhoop` |
+| `get_whoop(date \| from–to)` | `listWhoop` + `whoopStatus` |
+| `set_sleep_quality` | now also `wakeTime` |
+| `get/set_focus_settings` | `recovery` anchors |
+
+**Ideas for later**
+- Sleep debt (`sleep_needed`) lowers the day's ceiling; a short night costs energy even with good
+  recovery.
+- Day strain or a workout's heart-rate zones add a physical drain to focus energy.
+- An HRV trend well below the user's baseline warns of a low-energy day before it starts.
+- WHOOP workouts suggest the day type (and nutrition targets) when no workout was logged.
+- Automatic sync: a cron each morning plus WHOOP webhooks (the push cron already runs every minute).
+- WHOOP's key numbers (recovery, sleep) on the home screen.
+
+**Implementation notes:** see architecture.md section 7. Migration 0007 adds the `whoop_*` tables.
+The pure parts (nights, recovery bands, matching naps and activities to sessions) are in
+`shared/whoop/map.ts` with tests; the token encryption has a round-trip test. The sync was tested
+end to end against a local fake WHOOP server: connect, the callback (a replayed state is refused),
+sync, a second sync (no duplicates) and disconnect.
+
 ## Backlog
 
 - Workout program modes: upper/lower split, focus on chosen groups.
@@ -849,3 +1071,9 @@ Trends come from the stats engine. Claude can correlate mood with sleep, workout
 | 2026-11-20 | A focus session's energy shows the total change while it ran (baseline drain included), not the extra over resting, so it matches the bar. |
 | 2026-11-20 | Habits are user-defined items of one system tracker (a `habit` table for definitions). A time habit's progress is stored as focus sessions with the habit's id (kind `other` when it doesn't count as focus), so energy, the one running timer and the countdown are shared. The starter habit, a daily 10-minute meditation, counts as moderate focus. |
 | 2026-11-20 | Push notifications are planned on the server: replanned after every write into `notify_due`, sent by a one-minute cron. iOS web apps cannot schedule local notifications or show a live timer, so a countdown's end is a push. |
+| 2026-11-29 | Goals and timers (iteration 12) before the weekly score (13) and WHOOP (14); WHOOP moved from 9 to 14. |
+| 2026-11-29 | Focus kinds call (drains 18/h), relax (2× restore) and nap (3× restore). The first 15 minutes of a deep session are preparation: shorter sessions don't count toward the weekly goal, longer ones count their minutes past 15. |
+| 2026-11-29 | Habits can be weekly goals (days done, or a weekly total). Habit attainment is counted in units (due days, or weeks) with partial credit, finalised once the day is over. |
+| 2026-11-29 | Rest timer from the set itself (rest stored on the set), not a separate timer; one logged set covers both sides of a one-sided exercise. Rest pushes go out from 30 s early because the cron runs once a minute. |
+| 2026-11-29 | Weekly score: six blocks (calories, protein, water, sets, deep focus, habits) scored 0–1 and weighted into 0–1000 points and levels 1–5; finished days only for day blocks, progress so far for week blocks. Finished weeks are stored on their Monday and rescored when their data changes. |
+| 2026-11-29 | WHOOP syncs on demand (a home button, or Claude), not by cron or webhooks yet. WHOOP sets the real wake and bed time per day (the day schedule gets per-date overrides) and, through recovery, the day's start energy; a manual sleep tap overrides recovery. Tokens are encrypted in D1 with a secret key. |

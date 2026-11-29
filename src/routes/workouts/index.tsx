@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useFinishWorkout, useOverview, useStartWorkout } from "../../features/workouts/api";
 import { BudgetList } from "../../features/workouts/BudgetList";
+import { RestBar, useRest } from "../../features/workouts/Rest";
 import { fmtClock, fmtDay, fmtSets } from "../../lib/format";
 import { useConfirm } from "../../lib/useConfirm";
 import { useNow } from "../../lib/useNow";
@@ -17,15 +18,19 @@ function Workouts() {
   const confirm = useConfirm();
   const now = useNow();
   const active = data?.active ?? null;
+  const rest = useRest(active);
 
   const footer = active ? (
-    <Button
-      variant={confirm.armed ? "primary" : "quiet"}
-      onClick={() => confirm.run(() => finish.mutate(active.id))}
-    >
-      {confirm.armed ? "Finish?" : "Finish"}
-      <span className="num font-normal opacity-60">{fmtClock(now - active.startedAt)}</span>
-    </Button>
+    <div className="flex flex-col gap-3">
+      {rest && <RestBar rest={rest} />}
+      <Button
+        variant={confirm.armed ? "primary" : "quiet"}
+        onClick={() => confirm.run(() => finish.mutate(active.id))}
+      >
+        {confirm.armed ? "Finish?" : "Finish"}
+        <span className="num font-normal opacity-60">{fmtClock(now - active.startedAt)}</span>
+      </Button>
+    </div>
   ) : (
     <Button onClick={() => start.mutate()} disabled={start.isPending || !data}>
       Start

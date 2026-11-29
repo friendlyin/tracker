@@ -1,14 +1,60 @@
-import { addDays, isoWeekday, type LocalDate, weekRange } from "../time";
+import { addDays, daysLeftInWeek, isoWeekday, type LocalDate, weekRange } from "../time";
 import type { HabitDto, HabitEntryDto } from "./types";
 
 const MIN = 60_000;
 
-export const dayBit = (d: LocalDate) => 1 << (isoWeekday(d) - 1);
-export const isDue = (h: Pick<HabitDto, "days">, d: LocalDate) => (h.days & dayBit(d)) !== 0;
+type Plan = Pick<HabitDto, "kind" | "target" | "days" | "period" | "weekMeasure" | "weekTarget">;
+/** Progress per day: date → habit id → amount. */
+export type WeekAmounts = Record<LocalDate, Record<string, number>>;
 
-/** What counts as done: 1 for a check, else the target. */
+export const dayBit = (d: LocalDate) => 1 << (isoWeekday(d) - 1);
+/** Planned on that weekday (weekly habits are not planned on days). */
+export const isDue = (h: Pick<HabitDto, "days" | "period">, d: LocalDate) =>
+  h.period !== "week" && (h.days & dayBit(d)) !== 0;
+
+/** What counts as done for a day: 1 for a check, else the day's target. */
 export const goal = (h: Pick<HabitDto, "kind" | "target">) =>
   h.kind === "check" ? 1 : (h.target ?? 1);
+
+export const isWeekly = (h: Pick<HabitDto, "period">) => h.period === "week";
+
+/**
+ * A weekly habit's progress in its measure up to `today` (`todayAmount` for today): days on which
+ * the day's target was met, or the week's total.
+ */
+export function weekDone(
+  h: Plan & { id: string },
+  today: LocalDate,
+  week: WeekAmounts,
+  todayAmount: number,
+): number {
+  const { start } = weekRange(today);
+  let n = 0;
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    const a = d === today ? todayAmount : (week[d]?.[h.id] ?? 0);
+    n += h.weekMeasure === "days" ? (isDone(h, a) ? 1 : 0) : a;
+  }
+  return n;
+}
+
+export const weekMet = (h: Pick<HabitDto, "weekTarget">, done: number) =>
+  done >= (h.weekTarget ?? 1) - 1e-9;
+
+/**
+ * A weekly `days` habit becomes due today when the days left (today included) are just enough for
+ * the days still needed and today is not done yet.
+ */
+export function pressing(
+  h: Plan & { id: string },
+  today: LocalDate,
+  week: WeekAmounts,
+  todayAmount: number,
+): boolean {
+  if (!isWeekly(h) || h.weekMeasure !== "days" || isDone(h, todayAmount)) return false;
+  const before = weekDone(h, today, week, 0);
+  const needed = (h.weekTarget ?? 0) - before;
+  return needed > 0 && needed >= daysLeftInWeek(today);
+}
 
 /** An entry's amount; a timer counts its minutes so far. */
 export const entryAmount = (e: HabitEntryDto, now: number) =>
@@ -29,20 +75,40 @@ export interface DayStatus {
   left: number;
 }
 
+/**
+ * Day habits due on `date`, and weekly `days` habits that can't wait any longer (`pressing`), with
+ * how many are done. Weekly habits done that day count as done.
+ */
 export function dayStatus(
   habits: readonly HabitDto[],
   date: LocalDate,
   entries: readonly HabitEntryDto[],
   now: number,
+  week: WeekAmounts = {},
 ): DayStatus {
-  const due = habits.filter((h) => isDue(h, date));
-  const done = due.filter((h) => isDone(h, progress(h.id, entries, now))).length;
-  return { due: due.length, done, left: due.length - done };
+  let due = 0;
+  let done = 0;
+  for (const h of habits) {
+    const amount = progress(h.id, entries, now);
+    const wasPressing = isWeekly(h) && pressing(h, date, week, 0);
+    if (!isDue(h, date) && !wasPressing) continue;
+    due++;
+    if (isDone(h, amount)) done++;
+  }
+  return { due, done, left: due - done };
 }
 
-/** Minutes still needed for a time habit (at least 1): the default countdown. */
-export const minutesLeft = (h: Pick<HabitDto, "kind" | "target">, amount: number) =>
-  Math.max(1, Math.ceil(goal(h) - amount - 1e-9));
+/**
+ * Minutes still needed for a time habit (at least 1): the default countdown. A weekly total counts
+ * down what is left of the week (`weekSoFar`: the week's minutes before this session).
+ */
+export function minutesLeft(h: Plan, amount: number, weekSoFar = 0): number {
+  const left =
+    isWeekly(h) && h.weekMeasure === "total"
+      ? (h.weekTarget ?? 1) - weekSoFar - amount
+      : goal(h) - amount;
+  return Math.max(1, Math.ceil(left - 1e-9));
+}
 
 export type Dot = "done" | "missed" | "due" | "off";
 
@@ -53,7 +119,7 @@ export type Dot = "done" | "missed" | "due" | "off";
 export function weekDots(
   h: HabitDto,
   today: LocalDate,
-  week: Record<LocalDate, Record<string, number>>,
+  week: WeekAmounts,
   todayAmount: number,
   since: LocalDate = "0000-01-01",
 ): Dot[] {
@@ -61,6 +127,11 @@ export function weekDots(
   return Array.from({ length: 7 }, (_, i) => {
     const d = addDays(start, i);
     const amount = d === today ? todayAmount : (week[d]?.[h.id] ?? 0);
+    // A weekly goal: a day counts when it moved the goal (met the day's target, or any amount).
+    if (isWeekly(h)) {
+      const counts = h.weekMeasure === "days" ? isDone(h, amount) : amount > 0;
+      return d <= today && counts ? "done" : "off";
+    }
     if (d <= today && isDone(h, amount)) return "done";
     if (!isDue(h, d) || d < since) return "off";
     return d < today ? "missed" : "due";

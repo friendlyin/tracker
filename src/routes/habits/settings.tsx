@@ -5,8 +5,10 @@ import {
   EVERY_DAY,
   type HabitFields,
   type HabitKind,
+  type HabitPeriod,
   habitKinds,
   habitProblem,
+  type WeekMeasure,
 } from "../../../shared/habits/schemas";
 import type { HabitDto } from "../../../shared/habits/types";
 import {
@@ -16,6 +18,7 @@ import {
   useUpdateHabit,
 } from "../../features/habits/api";
 import { Button } from "../../ui/Button";
+import { Choices } from "../../ui/Choices";
 import { cx } from "../../ui/cx";
 import { ChevronIcon, PlusIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
@@ -35,7 +38,10 @@ const FOCUS_LABEL: Record<FocusKind | "none", string> = {
   none: "None",
   moderate: "Moderate",
   deep: "Deep",
+  call: "Call",
   unfocus: "Unfocus",
+  relax: "Relax",
+  nap: "Nap",
 };
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -49,15 +55,30 @@ function daysText(days: number) {
   return DAY_LETTERS.filter((_, i) => days & (1 << i)).join(" ");
 }
 
+/** "10 min", "50", "5 km"; "" for a check. */
+const amountText = (h: Pick<HabitFields, "kind" | "unit">, n: number | null) =>
+  n === null || h.kind === "check"
+    ? ""
+    : h.kind === "time"
+      ? `${n} min`
+      : `${n}${h.unit ? ` ${h.unit}` : ""}`;
+
 function summary(h: HabitDto) {
-  const target =
-    h.kind === "time"
-      ? `${h.target} min`
-      : h.kind === "check"
-        ? ""
-        : `${h.target}${h.unit ? ` ${h.unit}` : ""}`;
-  return [target, daysText(h.days)].filter(Boolean).join(" · ");
+  if (h.period === "week") {
+    const per =
+      h.weekMeasure === "days"
+        ? `${h.weekTarget} days a week`
+        : h.kind === "check"
+          ? `${h.weekTarget}× a week`
+          : `${amountText(h, h.weekTarget)} a week`;
+    return [amountText(h, h.target), per].filter(Boolean).join(" · ");
+  }
+  return [amountText(h, h.target), daysText(h.days)].filter(Boolean).join(" · ");
 }
+
+/** Whether the form asks for a day's target (not for a check or a weekly total). */
+const hasDayTarget = (f: HabitFields) =>
+  f.kind !== "check" && !(f.period === "week" && f.weekMeasure === "total");
 
 function DaysPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
@@ -96,9 +117,33 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
   const update = useUpdateHabit();
   const archive = useArchiveHabit();
   const [f, setF] = useState<HabitFields>(
-    habit ?? { name: "", kind: "check", target: null, unit: null, focus: null, days: EVERY_DAY },
+    habit ?? {
+      name: "",
+      kind: "check",
+      target: null,
+      unit: null,
+      focus: null,
+      days: EVERY_DAY,
+      period: "day",
+      weekMeasure: null,
+      weekTarget: null,
+    },
   );
-  const set = (patch: Partial<HabitFields>) => setF((v) => ({ ...v, ...patch }));
+  /** Keeps the target fields consistent with the kind, period and measure. */
+  const set = (patch: Partial<HabitFields>) =>
+    setF((v) => {
+      const n = { ...v, ...patch };
+      const target = hasDayTarget(n) ? (n.target ?? defaultTarget(n.kind)) : null;
+      const week =
+        n.period === "week"
+          ? {
+              weekMeasure: n.weekMeasure ?? "days",
+              weekTarget:
+                n.weekTarget ?? (n.weekMeasure === "total" ? (n.kind === "time" ? 60 : 3) : 3),
+            }
+          : { weekMeasure: null, weekTarget: null };
+      return { ...n, target, ...week };
+    });
   const fields: HabitFields = { ...f, name: f.name.trim(), unit: f.unit?.trim() || null };
   const invalid = fields.name === "" || habitProblem(fields) !== null;
 
@@ -120,20 +165,41 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
           set({
             kind: k,
             target: k === f.kind ? f.target : defaultTarget(k),
+            weekTarget: k === f.kind ? f.weekTarget : null,
             unit: k === "amount" ? f.unit : null,
             focus: k === "time" ? f.focus : null,
           })
         }
       />
-      {f.kind !== "check" && (
+      <div className={label}>Plan</div>
+      <Segmented<HabitPeriod>
+        value={f.period}
+        options={[
+          { value: "day", label: "Days" },
+          { value: "week", label: "Per week" },
+        ]}
+        onChange={(period) => set({ period })}
+      />
+      {f.period === "week" && (
+        <Segmented<WeekMeasure>
+          className="mt-2"
+          value={f.weekMeasure ?? "days"}
+          options={[
+            { value: "days", label: "Days done" },
+            { value: "total", label: f.kind === "check" ? "Times" : "Total" },
+          ]}
+          onChange={(weekMeasure) => set({ weekMeasure, weekTarget: null })}
+        />
+      )}
+      {hasDayTarget(f) && (
         <>
-          <div className={label}>Target</div>
+          <div className={label}>{f.period === "week" ? "Each day" : "Target"}</div>
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <Stepper
                 label="Target"
                 value={f.target}
-                onChange={(v) => set({ target: v === null ? null : Math.max(0.1, v) })}
+                onChange={(v) => setF((x) => ({ ...x, target: v }))}
                 step={f.kind === "time" ? 5 : 1}
                 min={f.kind === "time" ? 1 : 0.1}
                 max={f.kind === "time" ? 1440 : 100_000}
@@ -157,7 +223,7 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
       {f.kind === "time" && (
         <>
           <div className={label}>Focus energy</div>
-          <Segmented<FocusKind | "none">
+          <Choices<FocusKind | "none">
             value={f.focus ?? "none"}
             options={(["none", ...focusKinds] as const).map((k) => ({
               value: k,
@@ -167,8 +233,48 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
           />
         </>
       )}
-      <div className={label}>Days</div>
-      <DaysPicker value={f.days} onChange={(days) => set({ days })} />
+      {f.period === "day" ? (
+        <>
+          <div className={label}>Days</div>
+          <DaysPicker value={f.days} onChange={(days) => set({ days })} />
+        </>
+      ) : (
+        <>
+          <div className={label}>Week</div>
+          <div className="flex items-center gap-2">
+            <div className="flex-1">
+              <Stepper
+                label="Week target"
+                value={f.weekTarget}
+                onChange={(weekTarget) => setF((v) => ({ ...v, weekTarget }))}
+                step={f.weekMeasure === "total" && f.kind === "time" ? 15 : 1}
+                min={1}
+                max={f.weekMeasure === "days" ? 7 : 100_000}
+                decimal={f.weekMeasure === "total" && f.kind === "amount"}
+                unit={
+                  f.weekMeasure === "days"
+                    ? "days"
+                    : f.kind === "time"
+                      ? "min"
+                      : f.kind === "check"
+                        ? "times"
+                        : (f.unit ?? undefined)
+                }
+              />
+            </div>
+            {f.kind === "amount" && f.weekMeasure === "total" && (
+              <input
+                aria-label="Unit"
+                className="h-11 w-24 rounded-md bg-surface px-3 text-[17px] outline-none"
+                value={f.unit ?? ""}
+                placeholder="unit"
+                maxLength={12}
+                onChange={(e) => setF((v) => ({ ...v, unit: e.target.value }))}
+              />
+            )}
+          </div>
+        </>
+      )}
       <Button
         className="mt-6"
         disabled={invalid}

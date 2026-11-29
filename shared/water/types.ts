@@ -10,7 +10,7 @@ export interface WaterEntryDto {
   drankAt: number;
   localDate: string;
   ml: number;
-  source: "app" | "mcp";
+  source: "app" | "mcp" | "whoop";
 }
 
 /**

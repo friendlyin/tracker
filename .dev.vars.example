@@ -11,3 +11,9 @@ DEV_USER_EMAIL=you@example.com
 # VAPID_PUBLIC_KEY=
 # VAPID_PRIVATE_KEY=
 # VAPID_SUBJECT=mailto:you@example.com
+
+# WHOOP (optional, docs/cloudflare-setup.md Part C): the app's credentials and a token key
+# (`openssl rand -base64 32`).
+# WHOOP_CLIENT_ID=
+# WHOOP_CLIENT_SECRET=
+# WHOOP_TOKEN_KEY=

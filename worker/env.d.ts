@@ -14,4 +14,9 @@ interface Env {
   VAPID_PRIVATE_KEY?: string;
   /** Contact for push services, e.g. mailto:you@example.com. */
   VAPID_SUBJECT?: string;
+  /** The deployment's WHOOP app (developer-dashboard.whoop.com); without them WHOOP is off. */
+  WHOOP_CLIENT_ID?: string;
+  WHOOP_CLIENT_SECRET?: string;
+  /** 32 random bytes, base64: encrypts WHOOP tokens at rest. */
+  WHOOP_TOKEN_KEY?: string;
 }

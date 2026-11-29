@@ -3,6 +3,7 @@ import { uuidv7 } from "../../shared/id";
 import { localDate, weekRange } from "../../shared/time";
 import { emptyVolume, planWeek, type Volume } from "../../shared/workouts/budget";
 import { isMuscleGroup, type MuscleGroup } from "../../shared/workouts/groups";
+import { defaultRestSec } from "../../shared/workouts/rest";
 import {
   type AddSetInput,
   type CreateExerciseInput,
@@ -56,6 +57,7 @@ function toSetDto(r: SetRow): SetDto {
     reps: r.reps,
     weightKg: r.weightKg,
     performedAt: r.performedAt,
+    restSec: r.restSec,
   };
 }
 
@@ -371,6 +373,7 @@ export async function addSet(db: Db, userId: string, input: AddSetInput): Promis
       reps: input.reps,
       weightKg: input.weightKg,
       performedAt: input.performedAt ?? now,
+      restSec: input.restSec ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -544,19 +547,26 @@ export async function listExercises(
   const usage = new Map(usageRows.map((u) => [u.exerciseId, u]));
 
   return exRows
-    .map((e) => ({
-      id: e.id,
-      name: e.name,
-      equipment: e.equipment as Equipment,
-      recSets: e.recSets,
-      recRepsMin: e.recRepsMin,
-      recRepsMax: e.recRepsMax,
-      muscles: (muscles.get(e.id) ?? []).sort((a, b) => b.contribution - a.contribution),
-      archived: e.archivedAt !== null,
-      custom: e.seedKey === null,
-      usageRecent: usage.get(e.id)?.recent ?? 0,
-      usageTotal: usage.get(e.id)?.total ?? 0,
-    }))
+    .map((e) => {
+      const ms = (muscles.get(e.id) ?? []).sort((a, b) => b.contribution - a.contribution);
+      const equipment = e.equipment as Equipment;
+      return {
+        id: e.id,
+        name: e.name,
+        equipment,
+        recSets: e.recSets,
+        recRepsMin: e.recRepsMin,
+        recRepsMax: e.recRepsMax,
+        muscles: ms,
+        restSec: e.restSec,
+        rest: e.restSec ?? defaultRestSec({ equipment, muscles: ms, unilateral: e.unilateral }),
+        unilateral: e.unilateral,
+        archived: e.archivedAt !== null,
+        custom: e.seedKey === null,
+        usageRecent: usage.get(e.id)?.recent ?? 0,
+        usageTotal: usage.get(e.id)?.total ?? 0,
+      };
+    })
     .sort(
       (a, b) =>
         b.usageRecent - a.usageRecent ||
@@ -595,6 +605,8 @@ export async function createExercise(db: Db, userId: string, input: CreateExerci
         recSets: input.recSets,
         recRepsMin: input.recRepsMin,
         recRepsMax: input.recRepsMax,
+        restSec: input.restSec,
+        unilateral: input.unilateral,
         seedKey: null,
         createdAt: now,
         updatedAt: now,

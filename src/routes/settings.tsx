@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { resetVariants, setDevMode, useDevState } from "../dev/variants";
 import { NotificationsSection } from "../features/NotificationsSection";
 import { useMe, useUpdateMe } from "../features/profile";
+import { WhoopSection } from "../features/whoop/WhoopSection";
 import { deviceTimeZone } from "../lib/api";
 import { Row, SectionLabel } from "../ui/Row";
 import { Screen } from "../ui/Screen";
@@ -64,6 +65,7 @@ function Settings() {
       </Row>
 
       <NotificationsSection />
+      <WhoopSection />
 
       <SectionLabel>Development</SectionLabel>
       <Row>

@@ -7,7 +7,9 @@ import { FocusTile } from "../features/focus/HomeTile";
 import { HabitsTile } from "../features/habits/HomeTile";
 import { kcalLine, proteinLine } from "../features/nutrition/Summary";
 import { useHome } from "../features/profile";
+import { ScoreTile } from "../features/score/HomeTile";
 import { WaterTile } from "../features/water/HomeTile";
+import { WhoopSyncButton } from "../features/whoop/SyncButton";
 import { fmtSets } from "../lib/format";
 import { cx } from "../ui/cx";
 import { ChartIcon, CheckIcon, PersonIcon } from "../ui/icons";
@@ -83,6 +85,7 @@ function widgets(home: HomeDto | undefined): Widget[] {
     { key: "water", label: "Water", tile: WaterTile },
     { key: "focus", label: "Focus", tile: FocusTile },
     { key: "habits", label: "Habits", tile: HabitsTile },
+    { key: "score", label: "Week", tile: ScoreTile },
   ];
 }
 
@@ -159,6 +162,7 @@ function Home() {
         <span className="text-[15px] text-ink-2">{todayFmt.format(new Date())}</span>
         <div className="-mr-2 flex items-center">
           <SyncState />
+          <WhoopSyncButton />
           {entry === "icon" && (
             <IconLink to="/stats" label="Overview">
               <ChartIcon />

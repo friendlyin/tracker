@@ -11,7 +11,7 @@ export interface MetricDef {
   /** How daily values combine into weeks/months. */
   aggregation: Aggregation;
   better: "higher" | "lower" | "none";
-  dimension?: "muscle_group" | "exercise" | "tag" | "habit";
+  dimension?: "muscle_group" | "exercise" | "tag" | "habit" | "block";
   /**
    * What a day without a row means: `zero` (nothing drunk, no workout) or `unknown` (nothing logged,
    * e.g. meals). Daily averages count every elapsed day for `zero`, only days with a row for `unknown`.
@@ -179,6 +179,49 @@ export const METRICS = {
     better: "higher",
     empty: "zero",
   },
+  /** Calls and meetings. */
+  focusCall: {
+    id: "focus.call_min",
+    label: "Calls",
+    unit: "min",
+    aggregation: "sum",
+    better: "none",
+    empty: "zero",
+  },
+  focusRelax: {
+    id: "focus.relax_min",
+    label: "Deep relaxation",
+    unit: "min",
+    aggregation: "sum",
+    better: "higher",
+    empty: "zero",
+  },
+  focusNap: {
+    id: "focus.nap_min",
+    label: "Power nap",
+    unit: "min",
+    aggregation: "sum",
+    better: "none",
+    empty: "zero",
+  },
+  /** Deep sessions of at least 15 min (they count toward the weekly goal). */
+  focusGoalSessions: {
+    id: "focus.goal_sessions",
+    label: "Deep sessions (15+ min)",
+    unit: "count",
+    aggregation: "sum",
+    better: "higher",
+    empty: "zero",
+  },
+  /** Deep focus minutes past each session's first 15 (preparation). */
+  focusGoalMin: {
+    id: "focus.goal_min",
+    label: "Deep focus past preparation",
+    unit: "min",
+    aggregation: "sum",
+    better: "higher",
+    empty: "zero",
+  },
   /** The rest are written once the day is over, for days with focus entries or sleep set. */
   focusMinEnergy: {
     id: "focus.min_energy",
@@ -239,6 +282,118 @@ export const METRICS = {
     aggregation: "sum",
     better: "higher",
     dimension: "habit",
+    empty: "unknown",
+  },
+  /**
+   * Habit units, written once a day (or, for weekly habits, a week) is over: `habit.due` is 1 per
+   * due day of a day habit, or per week of a weekly habit (on its Sunday); `habit.done` the share
+   * of it done (0–1). Completion over a period is Σdone / Σdue.
+   */
+  habitDue: {
+    id: "habit.due",
+    label: "Habit due",
+    unit: "count",
+    aggregation: "sum",
+    better: "none",
+    dimension: "habit",
+    empty: "unknown",
+  },
+  habitDone: {
+    id: "habit.done",
+    label: "Habit done",
+    unit: "count",
+    aggregation: "sum",
+    better: "higher",
+    dimension: "habit",
+    empty: "unknown",
+  },
+  /** The day's mean `habit.done` over its units, in % (closed days with habits due). */
+  habitsAttainment: {
+    id: "habits.attainment",
+    label: "Habits done",
+    unit: "points",
+    aggregation: "avg",
+    better: "higher",
+    empty: "unknown",
+  },
+  /** The weekly score of a finished week (0–1000), on the week's Monday. */
+  scorePoints: {
+    id: "score.points",
+    label: "Weekly score",
+    unit: "points",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+  },
+  /** Each block's score (0–100) of a finished week, on its Monday (dimension: kcal, protein, …). */
+  scoreBlock: {
+    id: "score.block",
+    label: "Score block",
+    unit: "points",
+    aggregation: "avg",
+    better: "higher",
+    dimension: "block",
+    empty: "unknown",
+  },
+  /** WHOOP, on the morning the night ended (recovery, HRV, resting HR, sleep) or the cycle's day. */
+  whoopRecovery: {
+    id: "whoop.recovery",
+    label: "Recovery",
+    unit: "points",
+    aggregation: "avg",
+    better: "higher",
+    empty: "unknown",
+  },
+  whoopHrv: {
+    id: "whoop.hrv_ms",
+    label: "HRV (ms)",
+    unit: "points",
+    aggregation: "avg",
+    better: "higher",
+    empty: "unknown",
+  },
+  whoopRestingHr: {
+    id: "whoop.rhr",
+    label: "Resting heart rate",
+    unit: "points",
+    aggregation: "avg",
+    better: "lower",
+    empty: "unknown",
+  },
+  whoopSleep: {
+    id: "whoop.sleep_min",
+    label: "Sleep",
+    unit: "min",
+    aggregation: "avg",
+    better: "higher",
+    empty: "unknown",
+  },
+  whoopSleepPerformance: {
+    id: "whoop.sleep_performance",
+    label: "Sleep performance",
+    unit: "points",
+    aggregation: "avg",
+    better: "higher",
+    empty: "unknown",
+  },
+  whoopStrain: {
+    id: "whoop.strain",
+    label: "Strain",
+    unit: "points",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  /**
+   * Deep relaxation with a WHOOP activity running: average heart rate minus that morning's resting
+   * heart rate (lower is calmer), the day's mean.
+   */
+  focusRelaxHrDelta: {
+    id: "focus.relax_hr_delta",
+    label: "Relaxation heart rate above resting",
+    unit: "points",
+    aggregation: "avg",
+    better: "lower",
     empty: "unknown",
   },
 } as const satisfies Record<string, MetricDef>;

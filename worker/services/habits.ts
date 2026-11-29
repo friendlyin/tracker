@@ -1,5 +1,5 @@
-import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
-import { minutesLeft, progress } from "../../shared/habits/logic";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { isWeekly, minutesLeft, progress, weekDone } from "../../shared/habits/logic";
 import {
   type CreateHabitInput,
   EVERY_DAY,
@@ -12,13 +12,19 @@ import {
 } from "../../shared/habits/schemas";
 import type { HabitDto, HabitEntryDto, HabitsDayDto } from "../../shared/habits/types";
 import { uuidv7 } from "../../shared/id";
-import { METRICS } from "../../shared/metrics/registry";
-import { type LocalDate, localDate, weekRange } from "../../shared/time";
+import { zonedInstant } from "../../shared/schedule";
+import { addDays, type LocalDate, localDate, weekRange } from "../../shared/time";
 import type { Db } from "../db";
-import { type EntryRow, type HabitRow, habit, metricDaily } from "../db/schema";
+import { type EntryRow, habit } from "../db/schema";
 import { deleteEntry, getEntry, listEntries, logEntry, parseTime } from "./entries";
 import { InvalidError, NotFoundError } from "./errors";
 import * as focus from "./focus";
+import {
+  amountsBetween,
+  finalizeHabitDays,
+  refinalizeHabits,
+  habitDto as toDto,
+} from "./habitStats";
 import type { DayUser } from "./levels";
 import { getSetting, putSetting } from "./users";
 
@@ -35,21 +41,12 @@ const STARTER: HabitFields = {
   unit: null,
   focus: "moderate",
   days: EVERY_DAY,
+  period: "day",
+  weekMeasure: null,
+  weekTarget: null,
 };
 /** A time in the future beyond clock skew is a mistake. */
 const FUTURE_MS = 5 * 60_000;
-
-const toDto = (r: HabitRow): HabitDto => ({
-  id: r.id,
-  name: r.name,
-  kind: r.kind,
-  target: r.target,
-  unit: r.unit,
-  focus: r.focus,
-  days: r.days,
-  position: r.position,
-  createdAt: r.createdAt,
-});
 
 const entryDto = (r: EntryRow): HabitEntryDto => ({
   id: r.id,
@@ -167,27 +164,8 @@ export async function archiveHabit(db: Db, userId: string, id: string): Promise<
 }
 
 /** Progress per habit on the days [from, to) from the rollups. */
-async function weekProgress(db: Db, userId: string, from: LocalDate, to: LocalDate) {
-  if (from >= to) return {};
-  const rows = await db
-    .select({ date: metricDaily.localDate, id: metricDaily.dimension, value: metricDaily.value })
-    .from(metricDaily)
-    .where(
-      and(
-        eq(metricDaily.userId, userId),
-        inArray(metricDaily.metric, [METRICS.habitAmount.id, METRICS.habitMinutes.id]),
-        gte(metricDaily.localDate, from),
-        lt(metricDaily.localDate, to),
-      ),
-    );
-  const week: HabitsDayDto["week"] = {};
-  for (const r of rows) {
-    const day = week[r.date] ?? {};
-    day[r.id] = (day[r.id] ?? 0) + r.value;
-    week[r.date] = day;
-  }
-  return week;
-}
+const weekProgress = (db: Db, userId: string, from: LocalDate, to: LocalDate) =>
+  amountsBetween(db, userId, from, addDays(to, -1));
 
 /** A day's progress entries (habit entries and time-habit sessions), plus a running habit timer. */
 async function dayEntries(db: Db, userId: string, date: LocalDate): Promise<HabitEntryDto[]> {
@@ -210,6 +188,7 @@ export async function getHabitsDay(
   u: DayUser,
   date: LocalDate = localDate(Date.now(), u.tz),
 ): Promise<HabitsDayDto> {
+  await finalizeHabitDays(db, u);
   const [habits, entries, week] = await Promise.all([
     listHabits(db, u.id),
     dayEntries(db, u.id, date),
@@ -230,15 +209,17 @@ export async function logHabit(
 ): Promise<HabitEntryDto> {
   const h = await activeHabit(db, u.id, input.habitId);
   const now = Date.now();
-  const at = parseTime(input.time) ?? now;
+  // A past day without a time: noon that day.
+  const at = parseTime(input.time) ?? (input.date ? zonedInstant(input.date, "12:00", u.tz) : now);
   if (at > now + FUTURE_MS) throw new InvalidError("time is in the future");
+  const time = new Date(at).toISOString();
   if (h.kind === "time") {
     const minutes = Math.round(input.amount ?? 1);
     if (minutes < 1 || minutes > 24 * 60) throw new InvalidError("minutes must be 1 to 1440");
     const f = await focus.logFocus(
       db,
       u,
-      { id: input.id, kind: h.focus ?? "other", minutes, time: input.time, habitId: h.id },
+      { id: input.id, kind: h.focus ?? "other", minutes, time, habitId: h.id },
       source,
     );
     return {
@@ -259,12 +240,17 @@ export async function logHabit(
     data: { habitId: h.id },
     source,
   });
+  await refinalizeHabits(db, u, row.localDate);
   return entryDto(row);
 }
 
 /** Deletes a habit entry or a time habit's session. Idempotent. */
 export async function deleteHabitEntry(db: Db, u: DayUser, id: string): Promise<boolean> {
-  if (await deleteEntry(db, u.id, "habit", id)) return true;
+  const logged = await getEntry(db, u.id, "habit", id);
+  if (logged && (await deleteEntry(db, u.id, "habit", id))) {
+    await refinalizeHabits(db, u, logged.localDate);
+    return true;
+  }
   const session = await getEntry(db, u.id, "focus", id);
   if (!session || !sessionDto(session)) return false;
   return (await focus.deleteFocus(db, u, id)) !== null;
@@ -284,8 +270,11 @@ export async function startHabitTimer(
   if (h.kind !== "time") throw new InvalidError("only time habits have a timer");
   const now = Date.now();
   const today = localDate(parseTime(input.time) ?? now, u.tz);
-  const minutes =
-    input.minutes ?? minutesLeft(h, progress(h.id, await dayEntries(db, u.id, today), now));
+  const todayAmount = progress(h.id, await dayEntries(db, u.id, today), now);
+  const weekSoFar = isWeekly(h)
+    ? weekDone(h, today, await weekProgress(db, u.id, weekRange(today).start, today), 0)
+    : 0;
+  const minutes = input.minutes ?? minutesLeft(h, todayAmount, weekSoFar);
   const f = await focus.startFocus(
     db,
     u,

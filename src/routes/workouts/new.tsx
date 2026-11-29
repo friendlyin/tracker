@@ -30,6 +30,8 @@ function NewExercise() {
           recSets: 3,
           recRepsMin: 8,
           recRepsMax: 12,
+          restSec: null,
+          unilateral: false,
         }}
         onSave={(data) => {
           const id = uuidv7();

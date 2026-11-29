@@ -97,6 +97,14 @@ function Day() {
         format={fmtHours}
       />
       <Value label={M.focusMinEnergy.label} value={get(M.focusMinEnergy.id)} format={fmtInt} />
+
+      <SectionLabel>Habits</SectionLabel>
+      <Value
+        label={M.habitsAttainment.label}
+        value={get(M.habitsAttainment.id)}
+        unit="%"
+        format={fmtInt}
+      />
     </Screen>
   );
 }

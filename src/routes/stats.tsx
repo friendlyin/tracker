@@ -27,11 +27,13 @@ interface Feature {
   key: string;
   label: string;
   def: MetricDef;
-  to: "/workouts/stats" | "/nutrition/stats" | "/water/stats" | "/focus/stats";
+  to: "/workouts/stats" | "/nutrition/stats" | "/water/stats" | "/focus/stats" | "/habits/stats";
   unit: string;
   format: (v: number) => string;
   /** Totals per bucket (sets per week) rather than daily averages. */
   total?: boolean;
+  /** Shown only when the period has data (WHOOP is optional). */
+  optional?: boolean;
 }
 
 const FEATURES: Feature[] = [
@@ -70,6 +72,23 @@ const FEATURES: Feature[] = [
     format: fmtHours,
   },
   {
+    key: "habits",
+    label: "Habits",
+    def: M.habitsAttainment,
+    to: "/habits/stats",
+    unit: "%",
+    format: fmtInt,
+  },
+  {
+    key: "recovery",
+    label: "Recovery",
+    def: M.whoopRecovery,
+    to: "/focus/stats",
+    unit: "%",
+    format: fmtInt,
+    optional: true,
+  },
+  {
     key: "sleep",
     label: "Sleep",
     def: M.sleepQuality,
@@ -88,7 +107,7 @@ interface Strip extends Feature {
 }
 
 function strips(rows: MetricBucketRow[], p: Period, today: string): Strip[] {
-  return FEATURES.map((f) => {
+  return FEATURES.filter((f) => !f.optional || rows.some((r) => r.metric === f.def.id)).map((f) => {
     const mode = f.total || p.bucket === "day" ? "total" : "daily";
     return {
       ...f,

@@ -7,8 +7,11 @@ import {
   startHabitInput,
   updateHabitInput,
 } from "../../shared/habits/schemas";
+import { rangeQuery } from "../../shared/metrics/schemas";
 import { localDateSchema } from "../../shared/nutrition/schemas";
 import type { AppEnv } from "../auth";
+import { checkRange } from "../services/entries";
+import { getHabitStats } from "../services/habitStats";
 import * as svc from "../services/habits";
 import { dayUser } from "../services/levels";
 
@@ -25,6 +28,11 @@ export const habitRoutes = new Hono<AppEnv>()
     zValidator("query", z.object({ date: localDateSchema.optional() })),
     async (c) => c.json(await svc.getHabitsDay(c.var.db, who(c), c.req.valid("query").date)),
   )
+  .get("/habits/stats", zValidator("query", rangeQuery), async (c) => {
+    const { from, to } = c.req.valid("query");
+    checkRange(from, to);
+    return c.json(await getHabitStats(c.var.db, who(c), from, to));
+  })
   .post("/habits", zValidator("json", createHabitInput), async (c) =>
     c.json(await svc.createHabit(c.var.db, c.var.user.id, c.req.valid("json"))),
   )

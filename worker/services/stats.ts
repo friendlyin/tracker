@@ -8,7 +8,9 @@ import { exercise, exerciseMuscle, metricDaily } from "../db/schema";
 import { checkRange } from "./entries";
 import { InvalidError } from "./errors";
 import { finalizeFocusDays } from "./focus";
+import { finalizeHabitDays } from "./habitStats";
 import type { DayUser } from "./levels";
+import { finalizeWeeks } from "./score";
 import { finalizeWaterDays } from "./water";
 import { listWorkouts } from "./workouts";
 
@@ -26,10 +28,15 @@ const BUCKET_SQL: Record<Bucket, ReturnType<typeof sql>> = {
 async function finalizeFor(db: Db, u: DayUser, metrics: readonly string[]) {
   const water = metrics.some((m) => m.startsWith("water."));
   const focus = metrics.some((m) => m.startsWith("focus.") || m.startsWith("sleep."));
+  const habits = metrics.some((m) => m.startsWith("habit"));
+  const score = metrics.some((m) => m.startsWith("score."));
   await Promise.all([
     water ? finalizeWaterDays(db, u) : undefined,
     focus ? finalizeFocusDays(db, u) : undefined,
+    habits && !score ? finalizeHabitDays(db, u) : undefined,
   ]);
+  // The score reads the other rollups, so it goes last.
+  if (score) await finalizeWeeks(db, u);
 }
 
 export async function getMetrics(
@@ -134,7 +141,7 @@ export async function getProgression(
 
 /** One day across features: its rollups and the workouts done. */
 export async function getDay(db: Db, u: DayUser, date: string): Promise<DayStatsDto> {
-  await finalizeFor(db, u, ["water.", "focus."]);
+  await finalizeFor(db, u, ["water.", "focus.", "habits."]);
   const [rows, workouts] = await Promise.all([
     db
       .select({

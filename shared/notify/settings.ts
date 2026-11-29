@@ -4,10 +4,14 @@ import { z } from "zod";
 export const notifySettingsSchema = z.object({
   /** A push when a countdown timer reaches zero. */
   timers: z.boolean().default(true),
+  /** A push when the rest between sets is over. */
+  rest: z.boolean().default(true),
 });
 export type NotifySettings = z.infer<typeof notifySettingsSchema>;
 
-export const notifySettingsPatchSchema = z.object({ timers: z.boolean() }).partial();
+export const notifySettingsPatchSchema = z
+  .object({ timers: z.boolean(), rest: z.boolean() })
+  .partial();
 export type NotifySettingsPatch = z.infer<typeof notifySettingsPatchSchema>;
 
 export const notifySettingsKey = "notify";

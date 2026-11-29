@@ -14,6 +14,11 @@ const MIN = 60_000;
 const SAME_MS = 5 * MIN;
 /** A reminder due longer ago than this (push was off, or the cron missed it) is dropped. */
 const STALE_MS = 30 * MIN;
+/**
+ * The cron runs once a minute, so a rest's end (often under two minutes away) is sent from up to
+ * this much before it: the push is then at most about 30 s early or late.
+ */
+const REST_LEAD_MS = 30_000;
 
 export interface PlannedEvent {
   /** One occurrence per type at a time: `water.cap`, `focus.recommend`, `timer:<id>`, … */
@@ -38,6 +43,8 @@ export interface PlanInput {
   water?: WaterInputsDto;
   focus?: FocusInputsDto;
   notify: NotifySettings;
+  /** The rest after the last set of the active workout. */
+  rest?: { setId: string; exerciseId: string; exercise: string; endsAt: number };
   /** Names of time habits, for their timers. */
   habitNames?: Record<string, string>;
 }
@@ -50,7 +57,10 @@ function awakeFrom(t: number, schedule: DaySchedule, tz: string): number {
 const TIMER_LABEL: Record<SessionKind, string> = {
   deep: "Deep focus",
   moderate: "Moderate focus",
+  call: "Call",
   unfocus: "Unfocus",
+  relax: "Deep relaxation",
+  nap: "Power nap",
   other: "Timer",
 };
 
@@ -124,6 +134,19 @@ export function notificationPlan(i: PlanInput): PlannedEvent[] {
         });
       }
     }
+  }
+  if (i.rest && i.notify.rest) {
+    const at = i.rest.endsAt;
+    events.push({
+      type: `rest:${i.rest.setId}`,
+      at,
+      dueAt: at - REST_LEAD_MS,
+      title: "Rest over",
+      body: i.rest.exercise,
+      url: `/workouts/exercise/${i.rest.exerciseId}`,
+      tag: "rest",
+      urgency: "high",
+    });
   }
   return events;
 }

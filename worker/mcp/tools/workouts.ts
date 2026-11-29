@@ -3,7 +3,7 @@ import { z } from "zod";
 import { uuidv7 } from "../../../shared/id";
 import { localDateSchema } from "../../../shared/nutrition/schemas";
 import { displaySets } from "../../../shared/workouts/budget";
-import { exerciseFields, setKind, updateExerciseInput } from "../../../shared/workouts/schemas";
+import { newExerciseFields, setKind, updateExerciseInput } from "../../../shared/workouts/schemas";
 import { workoutSettingsPatchSchema } from "../../../shared/workouts/settings";
 import type { SetDto, WorkoutDto } from "../../../shared/workouts/types";
 import { InvalidError } from "../../services/errors";
@@ -143,7 +143,7 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "list_exercises", {
     description:
-      "The user's exercise library, most used first: id, name, equipment, muscle contributions (1 primary, 0.5 secondary, 0.25 minor), recommended sets and rep range, and working sets in the last 8 weeks.",
+      "The user's exercise library, most used first: id, name, equipment, muscle contributions (1 primary, 0.5 secondary, 0.25 minor), recommended sets and rep range, rest after each set in seconds (restSec as set, null = the default; rest = what applies), unilateral (one side at a time; one logged set covers both sides), and working sets in the last 8 weeks.",
     input: z.object({ includeArchived: z.boolean().optional() }),
     readOnly: true,
     run: async ({ includeArchived }) =>
@@ -154,6 +154,9 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
         muscles: e.muscles,
         recSets: e.recSets,
         recReps: [e.recRepsMin, e.recRepsMax],
+        restSec: e.restSec,
+        rest: e.rest,
+        unilateral: e.unilateral,
         recentSets: e.usageRecent,
         ...(e.archived ? { archived: true } : {}),
       })),
@@ -161,8 +164,8 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "create_exercise", {
     description:
-      "Add an exercise to the library. muscles lists each group at most once with at least one primary (contribution 1); secondary groups use 0.5, minor involvement 0.25.",
-    input: z.object({ id: z.uuid().optional(), ...exerciseFields }),
+      "Add an exercise to the library. muscles lists each group at most once with at least one primary (contribution 1); secondary groups use 0.5, minor involvement 0.25. restSec: rest after each set in seconds (15–600; null = a default by kind of exercise); unilateral: done one side at a time.",
+    input: z.object({ id: z.uuid().optional(), ...newExerciseFields }),
     run: async ({ id, ...fields }) => {
       if (fields.recRepsMin > fields.recRepsMax) throw new InvalidError("Rep range is reversed");
       return svc.createExercise(db, userId, { id: id ?? uuidv7(), ...fields });
@@ -171,7 +174,7 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "update_exercise", {
     description:
-      "Change an exercise: name, equipment, muscle contributions (replaces the whole list; past weekly volume is recalculated), recommended sets or rep range.",
+      "Change an exercise: name, equipment, muscle contributions (replaces the whole list; past weekly volume is recalculated), recommended sets or rep range, restSec (seconds of rest after each set; null = the default) or unilateral (one side at a time).",
     input: updateExerciseInput.extend({ id: z.uuid() }),
     run: ({ id, ...patch }) => svc.updateExercise(db, userId, id, patch),
   });
@@ -185,7 +188,7 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "get_workout_settings", {
     description:
-      "Workout settings: the weekly working-set target of each muscle group, and workouts per week.",
+      "Workout settings: the weekly working-set target of each muscle group, workouts per week, and restTimer (start a rest countdown when a set is logged in the app).",
     input: z.object({}),
     readOnly: true,
     run: () => svc.getWorkoutSettings(db, userId),
@@ -193,7 +196,7 @@ export function registerWorkoutTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "set_workout_settings", {
     description:
-      "Change workout settings: targets { group: sets per week } for any muscle groups, workoutsPerWeek. Only the given values change.",
+      "Change workout settings: targets { group: sets per week } for any muscle groups, workoutsPerWeek, restTimer. Only the given values change.",
     input: workoutSettingsPatchSchema,
     run: (patch) => svc.updateWorkoutSettings(db, userId, patch),
   });

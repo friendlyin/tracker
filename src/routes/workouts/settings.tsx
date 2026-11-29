@@ -4,6 +4,7 @@ import { useOverview, useUpdateWorkoutSettings } from "../../features/workouts/a
 import { Row, SectionLabel } from "../../ui/Row";
 import { Screen } from "../../ui/Screen";
 import { Stepper } from "../../ui/Stepper";
+import { Toggle } from "../../ui/Toggle";
 
 export const Route = createFileRoute("/workouts/settings")({ component: WorkoutSettingsScreen });
 
@@ -24,6 +25,15 @@ function WorkoutSettingsScreen() {
             value={s.workoutsPerWeek}
             onChange={(n) => n && update.mutate({ workoutsPerWeek: n })}
           />
+
+          <Row>
+            <span className="flex-1 text-[17px]">Rest timer after each set</span>
+            <Toggle
+              checked={s.restTimer}
+              onChange={(restTimer) => update.mutate({ restTimer })}
+              label="Rest timer after each set"
+            />
+          </Row>
 
           <SectionLabel>Weekly sets</SectionLabel>
           {MUSCLE_GROUPS.map((g) => (

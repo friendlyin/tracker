@@ -13,7 +13,7 @@ official pricing pages before relying on them.
 - Authentication with separate accounts.
 - A remote MCP server reachable by Claude (claude.ai, Claude desktop/mobile, Claude Code) over HTTPS,
   protected with OAuth.
-- Scheduled jobs (WHOOP sync) and storage for third-party OAuth tokens (WHOOP).
+- Scheduled jobs (push notifications) and storage for third-party OAuth tokens (WHOOP).
 
 ### Option A: Cloudflare (Workers + D1)
 
@@ -289,21 +289,47 @@ The three shared engines (tracking, level, metrics) are described in
   day schedule comes from `user`. `metric_daily` holds `water.intake_ml`, `water.target_ml` (days with
   water) and `water.at_cap_min`. The last one is written lazily for closed days; the last finalised
   date is kept in `user_setting` key `water.finalized`.
-- **Focus**: sessions are `focus` entries (kind deep / moderate / unfocus and tag in `data`). Timers
+- **Focus**: sessions are `focus` entries (kind deep / moderate / call / unfocus / relax / nap, and
+  tag, in `data`). Timers
   have `occurred_at` start and `ended_at` end (null while running); minutes added afterwards have the
   minutes in `value` and no time of day. Sleep quality is one `sleep` entry per local
   date (value 3 / 2 / 1). Settings in `user_setting` key `focus`. `metric_daily` holds the minutes per
   tier and `sleep.quality` on every write. For closed days it also holds `focus.min_energy` and the
   minutes at or below each threshold, written through the same lazy finalisation as water
-  (`worker/services/levels.ts`, key `focus.finalized`).
-- **Later**: `whoop_connection` (tokens, encrypted) and `whoop_cycle` / `whoop_sleep` /
-  `whoop_recovery` / `whoop_workout`.
+  (`worker/services/levels.ts`, key `focus.finalized`). The weekly deep focus goal reads
+  `focus.goal_sessions` and `focus.goal_min` (written with the minutes).
+- **Habits**: definitions in `habit` (weekdays bitmask, or `period` week with `week_measure` and
+  `week_target`). Progress: `habit` entries, or focus sessions with `data.habitId`. `metric_daily` holds
+  `habit.amount` / `habit.minutes` on every write, and for closed days `habit.due`, `habit.done` and
+  `habits.attainment` (`worker/services/habitStats.ts`, key `habits.finalized`).
+- **Rest timer**: `exercise.rest_sec` and `exercise.unilateral`; each set stores the rest after it in
+  `workout_set.rest_sec`. The rest that is running is the active workout's last set plus its rest.
+- **WHOOP**: `whoop_connection` (tokens, encrypted) and `whoop_sleep` / `whoop_recovery` /
+  `whoop_cycle` / `whoop_workout` (section 7).
 
 ## 7. WHOOP
 
-WHOOP has an official developer API (v2, OAuth 2.0, scopes such as `read:recovery`, `read:sleep`,
-`read:workout`, `read:cycles`, `offline`) and webhooks for recovery, sleep and workout updates. There is
-no official WHOOP MCP server, only community ones. The plan: the app connects to WHOOP itself through
-OAuth (each user connects their own WHOOP), syncs with a cron trigger plus webhooks, and stores the data
-in D1. Claude then sees WHOOP data through **our** MCP server, next to workouts, food and water, so it
-can correlate them.
+WHOOP has an official developer API (v2, OAuth 2.0, scopes `read:recovery`, `read:sleep`,
+`read:workout`, `read:cycles`, `read:profile`, `offline`). There is no official WHOOP MCP server. The app
+connects to WHOOP itself (each user connects their own WHOOP), stores the data in D1, and Claude sees it
+through **our** MCP server next to workouts, food and water.
+
+- **OAuth client** (`worker/whoop/client.ts`, `worker/routes/whoop.ts`): `/api/whoop/connect` stores a
+  `state` (8 characters, as WHOOP requires) in `OAUTH_KV` with the user id for 10 minutes and sends the
+  browser to WHOOP; `/api/whoop/callback` checks the state against the logged-in user and exchanges the
+  code. Both stay behind Access: it is the user's own browser, so no bypass is needed. The redirect URI
+  is built from the request origin, so no host is configured.
+- **Tokens**: `whoop_connection`, encrypted with AES-GCM (WebCrypto) under the `WHOOP_TOKEN_KEY`
+  secret. WHOOP refresh tokens are single-use: the update is conditional on the refresh token that was
+  used, and a request that loses the race reads the winner's token.
+- **Sync on demand** (`POST /api/whoop/sync`, MCP `sync_whoop`): no cron and no webhooks yet. It pages
+  through sleeps, recoveries, cycles and workouts from the last sync minus 2 days (the first sync: 3
+  days, to stay within 50 D1 queries per request on Workers Free) and upserts `whoop_sleep`,
+  `whoop_recovery`, `whoop_cycle`, `whoop_workout` (key columns plus the raw record).
+- **Effects** (`worker/services/whoop.ts`, pure parts in `shared/whoop/map.ts`): each night's wake and
+  bed time and recovery go on that day's `sleep` entry (`data.wakeAt`, `bedAt`, `recovery`, `source`);
+  `DaySchedule.days` carries them into the water and focus simulations. Naps become `nap` focus
+  sessions (entry id = the WHOOP id, `source` whoop) unless they overlap an app session; activities
+  overlapping a rest session add their heart rate to it (`data.whoop`). Daily `whoop.*` metrics and
+  `focus.relax_hr_delta` go to `metric_daily`.
+- Without the three WHOOP secrets the routes answer 404 and the UI hides WHOOP.

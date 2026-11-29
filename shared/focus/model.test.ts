@@ -214,3 +214,67 @@ describe("focus model", () => {
     expect(entryEffects(i, at("2026-11-18T08:00:00Z")).get("0")).toBeCloseTo(0, 5);
   });
 });
+
+describe("calls, relaxation and naps", () => {
+  // Good sleep (100), 3 h of deep focus from 08:00 → 61 at 11:00, then 20 minutes of each kind.
+  const after20 = (kind: FocusKind) => {
+    const i = inputs(
+      [
+        ["deep", "2026-11-18T08:00:00Z", "2026-11-18T11:00:00Z"],
+        [kind, "2026-11-18T11:00:00Z", "2026-11-18T11:20:00Z"],
+      ],
+      good,
+    );
+    return focusState(i, at("2026-11-18T11:20:00Z"));
+  };
+
+  it("restores faster in deep relaxation and fastest in a nap", () => {
+    const unfocus = after20("unfocus").energy;
+    const relax = after20("relax").energy;
+    const nap = after20("nap").energy;
+    expect(unfocus).toBeGreaterThan(61);
+    expect(relax).toBeGreaterThan(unfocus);
+    expect(nap).toBeGreaterThan(relax);
+  });
+
+  it("drains faster on a call than in deep focus", () => {
+    expect(after20("call").energy).toBeLessThan(after20("deep").energy);
+    expect(after20("call").callMin).toBe(20);
+  });
+
+  it("forecasts a rise during a nap", () => {
+    const i = inputs(
+      [
+        ["deep", "2026-11-18T08:00:00Z", "2026-11-18T13:00:00Z"],
+        ["nap", "2026-11-18T13:00:00Z", null],
+      ],
+      good,
+    );
+    const s = focusState(i, at("2026-11-18T13:05:00Z"));
+    expect(s.next?.level).toBeDefined();
+    expect(s.next && s.next.reachedAt > at("2026-11-18T13:05:00Z")).toBe(true);
+  });
+});
+
+describe("weekly deep focus goal", () => {
+  it("adds today's deep sessions (a running one live) to the rest of the week", () => {
+    const i: FocusInputsDto = {
+      ...inputs(
+        [
+          ["deep", "2026-11-18T08:00:00Z", "2026-11-18T08:10:00Z"],
+          ["deep", "2026-11-18T09:00:00Z", "2026-11-18T10:00:00Z"],
+          ["deep", "2026-11-18T11:00:00Z", null],
+        ],
+        good,
+      ),
+      settings: { ...settings, goal: { unit: "sessions", target: 5 } },
+      week: { from: "2026-11-16", before: { sessions: 2, minutes: 70 } },
+    };
+    expect(focusState(i, at("2026-11-18T11:10:00Z")).week).toEqual({
+      goal: { unit: "sessions", target: 5 },
+      sessions: 3,
+      minutes: 115,
+    });
+    expect(focusState(i, at("2026-11-18T11:20:00Z")).week.sessions).toBe(4);
+  });
+});

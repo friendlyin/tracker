@@ -7,7 +7,10 @@ import {
   type TrackerKey,
 } from "../../shared/tracking/trackers";
 import { chunkRows, type Db } from "../db";
-import { entry, exerciseMuscle, metricDaily, workout, workoutSet } from "../db/schema";
+import { entry, exerciseMuscle, metricDaily, userSetting, workout, workoutSet } from "../db/schema";
+
+/** `user_setting` key: the earliest local date whose rollups changed since the score last looked. */
+export const SCORE_DIRTY_KEY = "score.dirty";
 
 const WORKOUT_METRICS = [
   METRICS.workoutsCount.id,
@@ -88,6 +91,19 @@ export async function replaceMetrics(
   rows: readonly MetricRow[],
 ) {
   const values = rows.map((r) => ({ userId, localDate, ...r }));
+  // Any rollup of a day may change that week's score: remember the earliest day touched, so a
+  // finished week is scored again on the next score read (worker/services/score.ts).
+  const scoreDirty = metricIds.some((m) => !m.startsWith("score."))
+    ? [
+        db
+          .insert(userSetting)
+          .values({ userId, key: SCORE_DIRTY_KEY, value: localDate, updatedAt: Date.now() })
+          .onConflictDoUpdate({
+            target: [userSetting.userId, userSetting.key],
+            set: { value: sql`min(${userSetting.value}, excluded.value)` },
+          }),
+      ]
+    : [];
   await db.batch([
     db
       .delete(metricDaily)
@@ -99,6 +115,7 @@ export async function replaceMetrics(
         ),
       ),
     ...chunkRows(values, 5).map((chunk) => db.insert(metricDaily).values(chunk)),
+    ...scoreDirty,
   ]);
 }
 

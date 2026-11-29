@@ -5,6 +5,7 @@ import type { DaySchedule } from "../../shared/schedule";
 import { isoInZone, localDate } from "../../shared/time";
 import type { Db } from "../db";
 import { InvalidError, NotFoundError } from "../services/errors";
+import type { WhoopConfig } from "../whoop/client";
 
 /** Who the tools act for. `userId` comes from authentication, never from tool input. */
 export interface McpCtx {
@@ -16,6 +17,8 @@ export interface McpCtx {
   schedule: DaySchedule;
   /** Runs after each write tool (replans notifications). */
   afterWrite?: () => Promise<void>;
+  /** The deployment's WHOOP app; null when WHOOP is not set up. */
+  whoop?: WhoopConfig | null;
 }
 
 export const today = (ctx: McpCtx) => localDate(Date.now(), ctx.tz);

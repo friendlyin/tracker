@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "./cx";
 import { MinusIcon, PlusIcon } from "./icons";
+import { clampStep, parseStepper } from "./stepperText";
+
+const show = (v: number | null) => (v === null ? "" : String(v));
 
 /** − value + with a typeable center field (numeric keypad on phones). */
 export function Stepper({
@@ -26,11 +29,20 @@ export function Stepper({
   size?: "md" | "lg";
   label: string;
 }) {
-  const [text, setText] = useState(value === null ? "" : String(value));
-  useEffect(() => setText(value === null ? "" : String(value)), [value]);
+  const [text, setText] = useState(show(value));
+  // While typing, the field keeps its own text: a partial value ("1" on the way to "120") is not
+  // clamped or written back. Outside changes (± buttons, a reset) show when the field is not focused.
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setText(show(value));
+  }, [value]);
 
-  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
-  const bump = (d: number) => onChange(clamp((value ?? 0) + d));
+  const clamp = (n: number) => clampStep(n, min, max);
+  const bump = (d: number) => {
+    const v = clamp((value ?? 0) + d);
+    setText(show(v));
+    onChange(v);
+  };
 
   const btn = cx(
     "grid shrink-0 place-items-center rounded-md bg-surface text-ink active:opacity-60",
@@ -55,11 +67,25 @@ export function Stepper({
           onChange={(e) => {
             const t = e.target.value.replace(",", ".");
             setText(t);
-            if (t === "") return onChange(null);
-            const n = Number(t);
-            if (Number.isFinite(n)) onChange(clamp(n));
+            const v = parseStepper(t, min, max);
+            if (v !== undefined && v !== value) onChange(v);
           }}
-          onFocus={(e) => e.target.select()}
+          onFocus={(e) => {
+            editing.current = true;
+            e.target.select();
+          }}
+          onBlur={() => {
+            editing.current = false;
+            const v = parseStepper(text, min, max);
+            if (v !== undefined) return setText(show(v));
+            // Not a valid value: clamp a number into range, otherwise go back to the current value.
+            const n = Number(text);
+            if (text.trim() !== "" && Number.isFinite(n)) {
+              const c = clamp(n);
+              setText(show(c));
+              if (c !== value) onChange(c);
+            } else setText(show(value));
+          }}
         />
         {unit && <span className="-mt-0.5 text-[12px] leading-none text-ink-3">{unit}</span>}
       </label>

@@ -93,3 +93,9 @@ export const ChartIcon = (p: P) => (
     <path d="M5 20V13M10 20V6M15 20v-9M20 20V9" />
   </Svg>
 );
+export const RefreshIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M19.5 12a7.5 7.5 0 0 1-13.2 4.9M4.5 12a7.5 7.5 0 0 1 13.2-4.9" />
+    <path d="M18 3.5v4h-4M6 20.5v-4h4" />
+  </Svg>
+);

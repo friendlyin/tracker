@@ -10,7 +10,15 @@ export const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM");
 export interface DaySchedule {
   wakeTime: string;
   sleepTime: string;
+  /**
+   * The real night where it is known (from WHOOP, or a wake time set by hand), by local date:
+   * `wake` = when the user woke up that day, `bed` = when they went to sleep the night before
+   * (Unix ms). Other days follow `wakeTime` and `sleepTime`.
+   */
+  days?: Record<LocalDate, { wake?: number; bed?: number }>;
 }
+
+const hasDays = (s: DaySchedule) => s.days !== undefined && Object.keys(s.days).length > 0;
 
 export type Phase = "awake" | "asleep";
 
@@ -76,6 +84,16 @@ export function zonedInstant(date: LocalDate, time: string, tz: string): number 
 }
 
 export function isAwake(instant: number, s: DaySchedule, tz: string): boolean {
+  if (hasDays(s)) {
+    const d = localDate(instant, tz);
+    return [addDays(d, -1), d].some(
+      (x) => wakeInstant(x, s, tz) <= instant && instant < sleepInstant(x, s, tz),
+    );
+  }
+  return isAwakeByClock(instant, s, tz);
+}
+
+function isAwakeByClock(instant: number, s: DaySchedule, tz: string): boolean {
   const w = toMinutes(s.wakeTime) * MIN;
   const sl = toMinutes(s.sleepTime) * MIN;
   if (w === sl) return true;
@@ -88,6 +106,18 @@ export const phaseAt = (instant: number, s: DaySchedule, tz: string): Phase =>
 
 /** The next wake or sleep boundary strictly after `instant`. */
 export function nextPhaseChange(instant: number, s: DaySchedule, tz: string): number {
+  if (hasDays(s)) {
+    const d = localDate(instant, tz);
+    const ahead = [-1, 0, 1, 2]
+      .map((n) => addDays(d, n))
+      .flatMap((x) => [wakeInstant(x, s, tz), sleepInstant(x, s, tz)])
+      .filter((t) => t > instant);
+    return ahead.length > 0 ? Math.min(...ahead) : Number.POSITIVE_INFINITY;
+  }
+  return nextChangeByClock(instant, s, tz);
+}
+
+function nextChangeByClock(instant: number, s: DaySchedule, tz: string): number {
   const w = toMinutes(s.wakeTime) * MIN;
   const sl = toMinutes(s.sleepTime) * MIN;
   if (w === sl) return Number.POSITIVE_INFINITY;
@@ -100,12 +130,22 @@ export function nextPhaseChange(instant: number, s: DaySchedule, tz: string): nu
   return instant + d;
 }
 
+/** When the day `date` starts: the real wake time where known, else the schedule's. */
 export const wakeInstant = (date: LocalDate, s: DaySchedule, tz: string) =>
-  zonedInstant(date, s.wakeTime, tz);
+  s.days?.[date]?.wake ?? zonedInstant(date, s.wakeTime, tz);
 
-/** The sleep time that ends the day woken up on `date` (Infinity when awake all day). */
-export const sleepInstant = (date: LocalDate, s: DaySchedule, tz: string) =>
-  nextPhaseChange(wakeInstant(date, s, tz), s, tz);
+/**
+ * The sleep time that ends the day woken up on `date` (Infinity when awake all day): the real
+ * bedtime where known (stored with the next day's wake), else the schedule's.
+ */
+export function sleepInstant(date: LocalDate, s: DaySchedule, tz: string): number {
+  const wake = wakeInstant(date, s, tz);
+  const bed = s.days?.[addDays(date, 1)]?.bed;
+  if (bed !== undefined && bed > wake) return bed;
+  const byClock = nextChangeByClock(zonedInstant(date, s.wakeTime, tz), s, tz);
+  // A late real wake can pass the scheduled bedtime: then the day runs a scheduled awake span.
+  return byClock > wake ? byClock : wake + awakeHours(s) * 60 * MIN;
+}
 
 /** The local date of the most recent wake time at or before `now`. */
 export function wakeDate(now: number, s: DaySchedule, tz: string): LocalDate {
@@ -122,3 +162,19 @@ export const scheduleClock = (s: DaySchedule, tz: string) => ({
   phaseAt: (t: number) => phaseAt(t, s, tz),
   nextChange: (t: number) => nextPhaseChange(t, s, tz),
 });
+
+/** The schedule with the real nights of these days (sleep entries with a wake or bed time). */
+export function withNights(
+  s: DaySchedule,
+  nights: readonly { date: LocalDate; wakeAt?: number; bedAt?: number }[],
+): DaySchedule {
+  const days: NonNullable<DaySchedule["days"]> = {};
+  for (const n of nights) {
+    if (n.wakeAt === undefined && n.bedAt === undefined) continue;
+    days[n.date] = {
+      ...(n.wakeAt !== undefined ? { wake: n.wakeAt } : {}),
+      ...(n.bedAt !== undefined ? { bed: n.bedAt } : {}),
+    };
+  }
+  return Object.keys(days).length > 0 ? { ...s, days } : s;
+}

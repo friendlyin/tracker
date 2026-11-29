@@ -39,3 +39,31 @@ describe("schedule", () => {
     expect(isAwake(at("2026-11-19T06:30:00Z"), day, "Europe/Berlin")).toBe(true);
   });
 });
+
+describe("schedule with the real night", () => {
+  const real = {
+    ...day,
+    days: {
+      "2026-11-19": { wake: at("2026-11-19T05:30:00Z"), bed: at("2026-11-18T22:00:00Z") },
+      "2026-11-20": { wake: at("2026-11-20T08:15:00Z"), bed: at("2026-11-20T00:40:00Z") },
+    },
+  };
+
+  it("starts and ends days at the real wake and bed times", () => {
+    expect(wakeInstant("2026-11-19", real, "UTC")).toBe(at("2026-11-19T05:30:00Z"));
+    expect(isAwake(at("2026-11-19T05:45:00Z"), real, "UTC")).toBe(true);
+    expect(isAwake(at("2026-11-18T22:30:00Z"), real, "UTC")).toBe(false);
+    // The 19th ends at 00:40 on the 20th (stored with the 20th's wake).
+    expect(isAwake(at("2026-11-20T00:20:00Z"), real, "UTC")).toBe(true);
+    expect(isAwake(at("2026-11-20T08:00:00Z"), real, "UTC")).toBe(false);
+  });
+
+  it("steps through the real boundaries", () => {
+    expect(nextPhaseChange(at("2026-11-19T12:00:00Z"), real, "UTC")).toBe(
+      at("2026-11-20T00:40:00Z"),
+    );
+    expect(nextPhaseChange(at("2026-11-20T00:40:00Z"), real, "UTC")).toBe(
+      at("2026-11-20T08:15:00Z"),
+    );
+  });
+});

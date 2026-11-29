@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { GROUP_LABELS, MUSCLE_GROUPS, type MuscleGroup } from "../../../shared/workouts/groups";
+import { defaultRestSec, REST_MAX_SEC, REST_MIN_SEC } from "../../../shared/workouts/rest";
 import type { Equipment } from "../../../shared/workouts/seed";
 import type { ExerciseDto } from "../../../shared/workouts/types";
 import { Button } from "../../ui/Button";
 import { cx } from "../../ui/cx";
-import { SectionLabel } from "../../ui/Row";
+import { Row, SectionLabel } from "../../ui/Row";
 import { Stepper } from "../../ui/Stepper";
+import { Toggle } from "../../ui/Toggle";
 
 const EQUIPMENT: { value: Equipment; label: string }[] = [
   { value: "barbell", label: "Barbell" },
@@ -25,6 +27,9 @@ export interface ExerciseFormValue {
   recSets: number;
   recRepsMin: number;
   recRepsMax: number;
+  /** Seconds; null = the default for this kind of exercise. */
+  restSec: number | null;
+  unilateral: boolean;
 }
 
 export function fromExercise(e: ExerciseDto): ExerciseFormValue {
@@ -38,6 +43,8 @@ export function fromExercise(e: ExerciseDto): ExerciseFormValue {
     recSets: e.recSets,
     recRepsMin: e.recRepsMin,
     recRepsMax: e.recRepsMax,
+    restSec: e.restSec,
+    unilateral: e.unilateral,
   };
 }
 
@@ -143,6 +150,25 @@ export function ExerciseForm({
           onChange={(n) => setV({ ...v, recRepsMax: n ?? 1 })}
         />
       </div>
+
+      <SectionLabel>Rest</SectionLabel>
+      <Stepper
+        label="rest"
+        unit={v.restSec === null ? "s, default" : "s"}
+        step={15}
+        min={REST_MIN_SEC}
+        max={REST_MAX_SEC}
+        value={v.restSec ?? defaultRestSec(v)}
+        onChange={(n) => setV({ ...v, restSec: n === null ? null : Math.round(n) })}
+      />
+      <Row>
+        <span className="flex-1 text-[17px]">One side at a time</span>
+        <Toggle
+          checked={v.unilateral}
+          onChange={(unilateral) => setV({ ...v, unilateral })}
+          label="One side at a time"
+        />
+      </Row>
 
       <Button
         className="mt-8"

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { goalProgress } from "../focus/goal";
 import { type FocusData, focusDataSchema, type SleepData, sleepDataSchema } from "../focus/schemas";
 import { type HabitData, habitDataSchema } from "../habits/schemas";
 import { METRICS } from "../metrics/registry";
@@ -92,7 +93,7 @@ const minutes = (e: TrackedEntry<unknown>) =>
   e.value ?? (e.endedAt === null ? 0 : Math.max(0, e.endedAt - e.occurredAt) / 60_000);
 
 /**
- * Deep and moderate focus and unfocus: timers (counted once stopped, on the day they started) and
+ * Focus sessions of every kind (deep, moderate, call, unfocus, relax, nap): timers (counted once stopped, on the day they started) and
  * minutes added afterwards.
  */
 const focus: TrackerDef<FocusData> = {
@@ -105,6 +106,11 @@ const focus: TrackerDef<FocusData> = {
     METRICS.focusDeepSessions.id,
     METRICS.focusModerate.id,
     METRICS.focusUnfocus.id,
+    METRICS.focusCall.id,
+    METRICS.focusRelax.id,
+    METRICS.focusNap.id,
+    METRICS.focusGoalSessions.id,
+    METRICS.focusGoalMin.id,
     METRICS.habitMinutes.id,
   ],
   metrics(entries) {
@@ -117,6 +123,11 @@ const focus: TrackerDef<FocusData> = {
     if (deep.length > 0) {
       rows.push({ metric: METRICS.focusDeep.id, value: sum(deep) });
       rows.push({ metric: METRICS.focusDeepSessions.id, value: deep.length });
+      const goal = goalProgress(deep.map(minutes));
+      if (goal.sessions > 0) {
+        rows.push({ metric: METRICS.focusGoalSessions.id, value: goal.sessions });
+        rows.push({ metric: METRICS.focusGoalMin.id, value: goal.minutes });
+      }
     }
     const byTag = new Map<string, TrackedEntry<FocusData>[]>();
     for (const e of of("moderate")) {
@@ -126,8 +137,16 @@ const focus: TrackerDef<FocusData> = {
     for (const [tag, es] of byTag) {
       rows.push({ metric: METRICS.focusModerate.id, dimension: tag, value: sum(es) });
     }
-    const unfocus = of("unfocus");
-    if (unfocus.length > 0) rows.push({ metric: METRICS.focusUnfocus.id, value: sum(unfocus) });
+    const simple = [
+      ["unfocus", METRICS.focusUnfocus.id],
+      ["call", METRICS.focusCall.id],
+      ["relax", METRICS.focusRelax.id],
+      ["nap", METRICS.focusNap.id],
+    ] as const;
+    for (const [k, metric] of simple) {
+      const es = of(k);
+      if (es.length > 0) rows.push({ metric, value: sum(es) });
+    }
     rows.push(...byHabit(done, METRICS.habitMinutes.id, minutes));
     return rows;
   },
