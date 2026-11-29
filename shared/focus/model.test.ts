@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { localDate } from "../time";
-import { entryEffects, focusDayStats, focusState } from "./model";
+import { entryEffects, focusDayStats, focusState, recoveryStart } from "./model";
 import type { FocusKind } from "./schemas";
 import { parseFocusSettings, type SleepQuality } from "./settings";
 import type { FocusInputsDto } from "./types";
@@ -276,5 +276,17 @@ describe("weekly deep focus goal", () => {
       minutes: 115,
     });
     expect(focusState(i, at("2026-11-18T11:20:00Z")).week.sessions).toBe(4);
+  });
+});
+
+describe("start energy from WHOOP recovery", () => {
+  it("is bad sleep's at 30 or less, ok's at 60, good's from 85, and in between", () => {
+    const s = parseFocusSettings({});
+    expect(recoveryStart(s, 20)).toEqual(s.sleep.bad);
+    expect(recoveryStart(s, 60)).toEqual(s.sleep.ok);
+    expect(recoveryStart(s, 90)).toEqual(s.sleep.good);
+    const mid = recoveryStart(s, 72.5);
+    expect(mid.start).toBeGreaterThan(s.sleep.ok.start);
+    expect(mid.start).toBeLessThan(s.sleep.good.start);
   });
 });

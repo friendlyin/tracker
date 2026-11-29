@@ -158,3 +158,7 @@ nothing that identifies a real user, including the maintainer and their family.
   the same change.
 - **Workers limits.** On the Free plan a request gets 10 ms of CPU. Keep handlers light: aggregate in
   SQL, avoid heavy JS crypto (use WebCrypto).
+- **Commits per iteration.** When a plan has several iterations, commit each iteration on its own as
+  soon as it is done (tests, lint and build green, docs updated), before starting the next one. The
+  message names the iteration and says briefly what it adds. Iterations can then be reviewed and
+  reverted separately.

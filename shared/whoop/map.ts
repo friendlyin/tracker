@@ -46,10 +46,10 @@ export function nights(
   return out;
 }
 
-/** WHOOP's own bands: red (≤ bad) is bad sleep, green (above ok) good, yellow ok. */
-export function qualityOf(recovery: number, anchors: { bad: number; ok: number }): SleepQuality {
-  if (recovery <= anchors.bad) return "bad";
-  if (recovery > anchors.ok) return "good";
+/** The sleep quality band: below `ok` bad, from `good` good, in between ok (default 60 and 85). */
+export function qualityOf(recovery: number, bands: { ok: number; good: number }): SleepQuality {
+  if (recovery < bands.ok) return "bad";
+  if (recovery >= bands.good) return "good";
   return "ok";
 }
 

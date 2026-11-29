@@ -207,15 +207,22 @@ Without these secrets the app works as before and Settings shows no WHOOP sectio
 
 1. Sign in at https://developer-dashboard.whoop.com with your WHOOP account (WHOOP's site, not
    Cloudflare). Create a team if it asks.
-2. Create an app (**Apps → Create**, https://developer-dashboard.whoop.com/apps/create):
+2. Make the privacy policy public: WHOOP asks for a privacy policy URL, and the app has one at
+   `https://<app-host>/privacy` (`public/privacy.html`, written for any self-hosted deployment). It is
+   behind the Access login until you add it to the bypass application from A6 step 6: Zero Trust →
+   **Access controls → Applications** → `tracker-mcp` → **Edit** → add a public hostname destination
+   on `<app-host>` with path `privacy` → **Save**. Check it in a private window: the policy shows with
+   no login page.
+3. Create an app (**Apps → Create**, https://developer-dashboard.whoop.com/apps/create):
    - name: anything, e.g. "Tracker";
+   - privacy policy URL: `https://<app-host>/privacy`;
    - redirect URL: `https://<app-host>/api/whoop/callback` (add
      `http://localhost:5173/api/whoop/callback` to try it locally);
    - scopes: `read:recovery`, `read:sleep`, `read:cycles`, `read:workout`, `read:profile`, `offline`.
 
    A new app is on WHOOP's Sandbox tier: up to 10 WHOOP members can connect, with no review. That
    covers a household.
-3. Copy the app's Client ID and Client Secret, and make a key that encrypts the WHOOP tokens in D1:
+4. Copy the app's Client ID and Client Secret, and make a key that encrypts the WHOOP tokens in D1:
    ```bash
    pnpm wrangler secret put WHOOP_CLIENT_ID
    pnpm wrangler secret put WHOOP_CLIENT_SECRET
@@ -223,12 +230,12 @@ Without these secrets the app works as before and Settings shows no WHOOP sectio
    pnpm wrangler secret put WHOOP_TOKEN_KEY
    ```
    For local development put the same three values in `.dev.vars`.
-4. Apply the migrations and deploy (`pnpm db:migrate:remote`, `pnpm deploy`).
-5. In the app: **Settings → WHOOP → Connect**, log in to WHOOP and allow access. Each person connects
+5. Deploy: push to `main` (the build applies the migrations).
+6. In the app: **Settings → WHOOP → Connect**, log in to WHOOP and allow access. Each person connects
    their own WHOOP.
-6. Sync with the round-arrows button at the top of the home screen (shown once connected). The first
+7. Sync with the round-arrows button at the top of the home screen (shown once connected). The first
    sync reads the last 3 days; later ones read from the last sync.
-7. For relaxation data, start a **Meditation** activity in the WHOOP app (or on the strap) when you
+8. For relaxation data, start a **Meditation** activity in the WHOOP app (or on the strap) when you
    start a relax session in the app; the sync attaches its heart rate to the session.
 
 Changing `WHOOP_TOKEN_KEY` later makes the stored tokens unreadable: connect WHOOP again.

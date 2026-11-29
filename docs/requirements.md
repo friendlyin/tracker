@@ -970,16 +970,19 @@ fills in what was set by hand: the real wake and bed time, and how well the user
 **Built**
 - **Connect** in Settings → WHOOP (connect, disconnect, last sync). Setup: cloudflare-setup.md Part
   C. Without the WHOOP secrets the section is hidden and nothing changes.
+- **Privacy policy** at `/privacy` (a static page, `public/privacy.html`), which WHOOP asks for when
+  creating an app. It is written for any self-hosted deployment and needs an Access bypass to be
+  public.
 - **Sync** with the round-arrows button in the home header (only when connected). It reads from the
   last sync minus 2 days (the first sync: 3 days). No cron or webhooks yet.
 - **Real nights.** Each morning's wake time and the bedtime before it go on that day's sleep entry.
   The day schedule (`DaySchedule.days`) uses them instead of the default wake and sleep time, so water
   and focus energy follow the real night. Without WHOOP, the wake time can be set by hand under the
   sleep picker.
-- **Start energy from recovery.** The day's start and ceiling are interpolated by recovery: as after
-  bad sleep at 33 % or less, ok at 66 %, good from 90 % (focus settings `recovery`). The sleep quality
-  shows WHOOP's band (red bad, yellow ok, green good). A tap on good / ok / bad (or Claude's
-  `set_sleep_quality`) overrides it for that day.
+- **Start energy from recovery.** The sleep quality follows recovery bands: below 60 % bad, 60–84 %
+  ok, 85 % and up good. The day's start and ceiling are interpolated by recovery: as after bad sleep
+  at 30 % or less, ok at 60 %, good from 85 % (focus settings `recovery`). A tap on good / ok / bad
+  (or Claude's `set_sleep_quality`) overrides it for that day.
 - **Naps.** A WHOOP nap becomes a nap session (it restores energy like one), unless a session logged
   in the app overlaps it; then its stages are attached to that session.
 - **Relaxation.** A WHOOP activity (e.g. Meditation, started with a relax session) that overlaps a
@@ -1077,3 +1080,4 @@ sync, a second sync (no duplicates) and disconnect.
 | 2026-11-29 | Rest timer from the set itself (rest stored on the set), not a separate timer; one logged set covers both sides of a one-sided exercise. Rest pushes go out from 30 s early because the cron runs once a minute. |
 | 2026-11-29 | Weekly score: six blocks (calories, protein, water, sets, deep focus, habits) scored 0–1 and weighted into 0–1000 points and levels 1–5; finished days only for day blocks, progress so far for week blocks. Finished weeks are stored on their Monday and rescored when their data changes. |
 | 2026-11-29 | WHOOP syncs on demand (a home button, or Claude), not by cron or webhooks yet. WHOOP sets the real wake and bed time per day (the day schedule gets per-date overrides) and, through recovery, the day's start energy; a manual sleep tap overrides recovery. Tokens are encrypted in D1 with a secret key. |
+| 2026-11-29 | Recovery bands for sleep quality: below 60 % bad, 60–84 % ok, 85 % and up good (instead of WHOOP's 33 / 66 colours). |

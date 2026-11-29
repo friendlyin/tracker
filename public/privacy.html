@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tracker privacy policy</title>
+    <style>
+      :root {
+        --paper: #fafaf8;
+        --ink: #1a1a1a;
+        --ink-2: #5c5c58;
+        --line: #e4e4df;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #141413;
+          --ink: #ededea;
+          --ink-2: #a3a39d;
+          --line: #2c2c2a;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 32px 0 8px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+      p,
+      li {
+        margin: 0 0 8px;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      .date {
+        color: var(--ink-2);
+        font-size: 14px;
+        margin-bottom: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy policy</h1>
+      <div class="date">Effective 29 November 2026</div>
+
+      <p>
+        Tracker is an open-source, self-hosted health tracker. Each deployment is run by one person
+        for themselves and the few people they invite (for example a household). It is not a
+        commercial service: there are no ads, no analytics, no tracking cookies and no selling or
+        sharing of data. This policy covers the deployment you are using; "the operator" is the person
+        who runs it and invited you.
+      </p>
+
+      <h2>What is stored</h2>
+      <ul>
+        <li>
+          Your account: your email address (used to log in) and your name and timezone if you set
+          them.
+        </li>
+        <li>
+          What you log: workouts, meals (kcal and macronutrients; meal photos are never stored), water,
+          focus sessions, sleep quality, habits and your settings and targets.
+        </li>
+        <li>
+          If you connect WHOOP: your WHOOP user id and the sleep, recovery (recovery score, heart rate
+          variability, resting heart rate), cycle (strain, heart rate) and workout records the app reads
+          from WHOOP, and the access tokens that let it read them.
+        </li>
+        <li>If you turn on notifications: your device's push subscription.</li>
+      </ul>
+
+      <h2>How it is used</h2>
+      <p>
+        Only to show your own data back to you in the app: totals, charts, energy and water levels,
+        your weekly score and reminders. Each account sees only its own data. WHOOP data is used to set
+        your wake and bed times, your daily starting energy, and to add naps and the heart rate of
+        relaxation sessions.
+      </p>
+      <p>
+        If you connect your own Claude account (Anthropic) to the app, Claude can read and change your
+        data at your request. That connection is made and controlled by you, and Anthropic's privacy
+        policy applies to what you share with Claude.
+      </p>
+
+      <h2>WHOOP</h2>
+      <ul>
+        <li>
+          The app asks WHOOP for read-only access: recovery, sleep, cycles, workouts and your basic
+          profile, plus offline access so it can sync later without logging in again.
+        </li>
+        <li>It reads WHOOP data only when you tap sync (or ask Claude to sync).</li>
+        <li>WHOOP access tokens are stored encrypted.</li>
+        <li>
+          Disconnecting WHOOP in Settings revokes the app's access at WHOOP and deletes the tokens. Data
+          already synced stays in your account until you ask for it to be deleted.
+        </li>
+        <li>WHOOP data is never sold, shared, or used for anything but your own view of it.</li>
+      </ul>
+
+      <h2>Where it is stored</h2>
+      <p>
+        In the operator's own Cloudflare account (Cloudflare Workers and a D1 database). Login is
+        handled by Cloudflare Access. Data travels encrypted (HTTPS). No other service receives it,
+        apart from WHOOP (only the requests needed to read your data) and Claude (only if you connect
+        it).
+      </p>
+
+      <h2>Keeping and deleting data</h2>
+      <p>
+        Your data is kept until you delete it in the app or ask the operator to delete it. On request
+        the operator deletes your account and everything stored for it, including synced WHOOP data.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions and deletion requests go to the operator of this deployment, the person who invited
+        you. The app's source code is public, so anyone can check what it stores and how.
+      </p>
+    </main>
+  </body>
+</html>

@@ -46,12 +46,13 @@ const base = z.object({
   /** Weekly deep focus goal: sessions of at least 15 min, or their minutes past the first 15. */
   goal: goalSchema.nullable().default(null),
   /**
-   * WHOOP recovery at which the day starts as after bad, ok and good sleep; in between the start
-   * and ceiling are interpolated.
+   * WHOOP recovery bands: below `ok` is bad sleep, from `good` good, in between ok. The day starts as
+   * after bad sleep at `bad` or less, ok at `ok`, good from `good`; in between the start and ceiling
+   * are interpolated.
    */
   recovery: z
-    .object({ bad: points.default(33), ok: points.default(66), good: points.default(90) })
-    .default({ bad: 33, ok: 66, good: 90 }),
+    .object({ bad: points.default(30), ok: points.default(60), good: points.default(85) })
+    .default({ bad: 30, ok: 60, good: 85 }),
   /** At or below: suggest (subtle), recommend (tile highlighted), urgent (strong highlight). */
   thresholds: z
     .object({ suggest: points, recommend: points, urgent: points })

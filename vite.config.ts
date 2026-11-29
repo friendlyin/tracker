@@ -58,6 +58,7 @@ export default defineConfig({
           /^\/token/,
           /^\/register/,
           /^\/callback/,
+          /^\/privacy/,
         ],
       },
     }),

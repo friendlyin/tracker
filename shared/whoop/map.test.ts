@@ -28,11 +28,12 @@ describe("WHOOP mapping", () => {
     expect([...n.entries()].map(([d, s]) => [d, s.id])).toEqual([["2026-11-19", "a"]]);
   });
 
-  it("bands recovery like WHOOP's colours", () => {
-    const a = { bad: 33, ok: 66 };
-    expect(qualityOf(20, a)).toBe("bad");
-    expect(qualityOf(50, a)).toBe("ok");
-    expect(qualityOf(80, a)).toBe("good");
+  it("bands recovery: below 60 bad, 60–84 ok, 85 and up good", () => {
+    const b = { ok: 60, good: 85 };
+    expect(qualityOf(59, b)).toBe("bad");
+    expect(qualityOf(60, b)).toBe("ok");
+    expect(qualityOf(84, b)).toBe("ok");
+    expect(qualityOf(85, b)).toBe("good");
   });
 
   it("matches a span to the session it overlaps at least half of", () => {
