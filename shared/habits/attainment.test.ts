@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { streaks, units, weekAttainment } from "./attainment";
-import { dayStatus, minutesLeft, pressing, weekDone, weekDots } from "./logic";
+import { dayStatus, minutesLeft, placeOf, pressing, weekDone, weekStatus } from "./logic";
 import { EVERY_DAY } from "./schemas";
 import type { HabitDto } from "./types";
 
@@ -13,6 +13,8 @@ const habit = (p: Partial<HabitDto> & Pick<HabitDto, "id" | "kind">): HabitDto =
   period: "day",
   weekMeasure: null,
   weekTarget: null,
+  color: null,
+  icon: null,
   position: 0,
   createdAt: 0,
   ...p,
@@ -46,7 +48,12 @@ describe("weekly habits", () => {
     expect(pressing(gym, "2026-11-19", week, 0)).toBe(false); // needs 1, 4 days left
     expect(pressing(gym, "2026-11-22", week, 0)).toBe(true); // needs 1, 1 day left
     expect(pressing(gym, "2026-11-22", week, 1)).toBe(false); // done today
-    expect(pressing(read, "2026-11-22", week, 0)).toBe(false);
+    expect(pressing(read, "2026-11-21", week, 0)).toBe(false);
+  });
+
+  it("presses a weekly total on the week's last day until it is reached", () => {
+    expect(pressing(read, "2026-11-22", week, 0)).toBe(true); // 50 of 120
+    expect(pressing(read, "2026-11-22", week, 70)).toBe(false);
   });
 
   it("counts a pressing weekly habit as due today", () => {
@@ -66,16 +73,31 @@ describe("weekly habits", () => {
     expect(minutesLeft(read, 0, 50)).toBe(70);
   });
 
-  it("marks the days that moved the goal", () => {
-    expect(weekDots(gym, "2026-11-19", week, 0)).toEqual([
-      "done",
-      "off",
-      "done",
-      "off",
-      "off",
-      "off",
-      "off",
-    ]);
+  it("places weekly goals: needed today, open this week, done, or met", () => {
+    expect(placeOf(gym, "2026-11-19", week, 0)).toBe("week"); // needs 1, 4 days left
+    expect(placeOf(gym, "2026-11-19", week, 1)).toBe("done");
+    expect(placeOf(gym, "2026-11-22", week, 0)).toBe("today");
+    const met = { ...week, "2026-11-19": { g: 1 } };
+    expect(placeOf(gym, "2026-11-20", met, 0)).toBe("rest");
+    expect(placeOf(read, "2026-11-19", week, 15)).toBe("week");
+    expect(placeOf(read, "2026-11-19", week, 70)).toBe("done");
+    expect(placeOf(read, "2026-11-22", week, 0)).toBe("today");
+  });
+
+  it("says what a weekly goal still needs", () => {
+    expect(weekStatus(gym, "2026-11-19", week, 0)).toEqual({
+      done: 2,
+      target: 3,
+      met: false,
+      need: 1,
+      daysLeft: 4,
+    });
+    expect(weekStatus(read, "2026-11-19", week, 15)?.need).toBe(55);
+    expect(weekStatus(floss, "2026-11-19", week, 0)).toBeNull();
+  });
+
+  it("counts a weekly total as done once the week's total is reached", () => {
+    expect(dayStatus([read], "2026-11-22", [], 0, week)).toEqual({ due: 1, done: 0, left: 1 });
   });
 });
 

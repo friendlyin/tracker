@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayStatus, isDue, minutesLeft, progress, weekDots } from "./logic";
+import { dayStatus, isDue, minutesLeft, placeOf, progress } from "./logic";
 import { EVERY_DAY } from "./schemas";
 import type { HabitDto, HabitEntryDto } from "./types";
 
@@ -13,6 +13,8 @@ const habit = (p: Partial<HabitDto> & Pick<HabitDto, "id" | "kind">): HabitDto =
   period: "day",
   weekMeasure: null,
   weekTarget: null,
+  color: null,
+  icon: null,
   position: 0,
   createdAt: 0,
   ...p,
@@ -66,27 +68,12 @@ describe("habits", () => {
     });
   });
 
-  it("marks the week", () => {
-    const week = { "2026-11-16": { p: 50 }, "2026-11-17": { p: 10 } };
-    expect(weekDots(pushups, "2026-11-18", week, 0)).toEqual([
-      "done",
-      "off",
-      "due",
-      "off",
-      "due",
-      "off",
-      "off",
-    ]);
-    expect(weekDots(sun, "2026-11-18", {}, 1)).toEqual([
-      "missed",
-      "missed",
-      "done",
-      "due",
-      "due",
-      "due",
-      "due",
-    ]);
-    // Created on Wednesday: Monday and Tuesday weren't missed.
-    expect(weekDots(sun, "2026-11-18", {}, 0, "2026-11-18")[0]).toBe("off");
+  it("places day habits: due, done, or nothing to do", () => {
+    // Wednesday 2026-11-18: push-ups are planned Monday, Wednesday and Friday.
+    expect(placeOf(pushups, "2026-11-18", {}, 0)).toBe("today");
+    expect(placeOf(pushups, "2026-11-18", {}, 50)).toBe("done");
+    expect(placeOf(pushups, "2026-11-19", {}, 0)).toBe("rest");
+    // Logged on a day it wasn't planned: done.
+    expect(placeOf(pushups, "2026-11-19", {}, 50)).toBe("done");
   });
 });

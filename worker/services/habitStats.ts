@@ -1,6 +1,12 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { dayUnit, streaks, type Unit, units, weekUnit } from "../../shared/habits/attainment";
 import { isWeekly, type WeekAmounts } from "../../shared/habits/logic";
+import {
+  type HabitColor,
+  type HabitIcon,
+  habitColors,
+  habitIcons,
+} from "../../shared/habits/schemas";
 import type { HabitDto, HabitStatsDto } from "../../shared/habits/types";
 import { METRICS } from "../../shared/metrics/registry";
 import { addDays, type LocalDate, localDate, weekRange } from "../../shared/time";
@@ -25,6 +31,8 @@ export const habitDto = (r: HabitRow): HabitDto => ({
   period: r.period,
   weekMeasure: r.weekMeasure,
   weekTarget: r.weekTarget,
+  color: habitColors.includes(r.color as HabitColor) ? (r.color as HabitColor) : null,
+  icon: habitIcons.includes(r.icon as HabitIcon) ? (r.icon as HabitIcon) : null,
   position: r.position,
   createdAt: r.createdAt,
 });

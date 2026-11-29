@@ -41,8 +41,10 @@ export const weekMet = (h: Pick<HabitDto, "weekTarget">, done: number) =>
   done >= (h.weekTarget ?? 1) - 1e-9;
 
 /**
- * A weekly `days` habit becomes due today when the days left (today included) are just enough for
- * the days still needed and today is not done yet.
+ * A weekly goal that can't wait any longer (`todayAmount`: today's progress so far):
+ * - `days`: the days left (today included) are just enough for the days still needed, and today is
+ *   not done yet;
+ * - `total`: the last day of the week, and the total isn't reached yet.
  */
 export function pressing(
   h: Plan & { id: string },
@@ -50,10 +52,25 @@ export function pressing(
   week: WeekAmounts,
   todayAmount: number,
 ): boolean {
-  if (!isWeekly(h) || h.weekMeasure !== "days" || isDone(h, todayAmount)) return false;
+  if (!isWeekly(h)) return false;
+  if (h.weekMeasure === "total")
+    return daysLeftInWeek(today) === 1 && !weekMet(h, weekDone(h, today, week, todayAmount));
+  if (isDone(h, todayAmount)) return false;
   const before = weekDone(h, today, week, 0);
   const needed = (h.weekTarget ?? 0) - before;
   return needed > 0 && needed >= daysLeftInWeek(today);
+}
+
+/** Done for the day: the day's target met; a weekly total: the week's total reached. */
+export function doneOn(
+  h: Plan & { id: string },
+  today: LocalDate,
+  week: WeekAmounts,
+  todayAmount: number,
+): boolean {
+  if (isWeekly(h) && h.weekMeasure === "total")
+    return weekMet(h, weekDone(h, today, week, todayAmount));
+  return isDone(h, todayAmount);
 }
 
 /** An entry's amount; a timer counts its minutes so far. */
@@ -90,10 +107,9 @@ export function dayStatus(
   let done = 0;
   for (const h of habits) {
     const amount = progress(h.id, entries, now);
-    const wasPressing = isWeekly(h) && pressing(h, date, week, 0);
-    if (!isDue(h, date) && !wasPressing) continue;
+    if (!isDue(h, date) && !pressing(h, date, week, 0)) continue;
     due++;
-    if (isDone(h, amount)) done++;
+    if (doneOn(h, date, week, amount)) done++;
   }
   return { due, done, left: due - done };
 }
@@ -110,30 +126,56 @@ export function minutesLeft(h: Plan, amount: number, weekSoFar = 0): number {
   return Math.max(1, Math.ceil(left - 1e-9));
 }
 
-export type Dot = "done" | "missed" | "due" | "off";
-
 /**
- * Monday to Sunday of the week containing `today`: done (also on a day it wasn't due), missed (a
- * past due day not done), due (today or later), off (not due, or before the habit existed: `since`).
+ * Where a habit sits on a day's list:
+ * - `today`: due that day (planned on its weekday, or a weekly goal that can't wait);
+ * - `week`: a weekly goal still open that can be moved that day;
+ * - `done`: done that day;
+ * - `rest`: nothing to do (not planned that day, or the week's goal already met).
  */
-export function weekDots(
-  h: HabitDto,
+export type Place = "today" | "week" | "done" | "rest";
+
+export function placeOf(
+  h: Plan & { id: string },
   today: LocalDate,
   week: WeekAmounts,
   todayAmount: number,
-  since: LocalDate = "0000-01-01",
-): Dot[] {
-  const { start } = weekRange(today);
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(start, i);
-    const amount = d === today ? todayAmount : (week[d]?.[h.id] ?? 0);
-    // A weekly goal: a day counts when it moved the goal (met the day's target, or any amount).
-    if (isWeekly(h)) {
-      const counts = h.weekMeasure === "days" ? isDone(h, amount) : amount > 0;
-      return d <= today && counts ? "done" : "off";
-    }
-    if (d <= today && isDone(h, amount)) return "done";
-    if (!isDue(h, d) || d < since) return "off";
-    return d < today ? "missed" : "due";
-  });
+): Place {
+  if (!isWeekly(h)) return isDone(h, todayAmount) ? "done" : isDue(h, today) ? "today" : "rest";
+  if (h.weekMeasure === "total") {
+    if (weekMet(h, weekDone(h, today, week, todayAmount))) return todayAmount > 0 ? "done" : "rest";
+  } else {
+    if (isDone(h, todayAmount)) return "done";
+    if (weekMet(h, weekDone(h, today, week, 0))) return "rest";
+  }
+  return pressing(h, today, week, todayAmount) ? "today" : "week";
+}
+
+/** A weekly goal on a day: progress in its measure, the target, what is still needed, days left. */
+export interface WeekStatus {
+  done: number;
+  target: number;
+  met: boolean;
+  /** Days (or the total) still needed; 0 once met. */
+  need: number;
+  /** Days left in the week, that day included. */
+  daysLeft: number;
+}
+
+export function weekStatus(
+  h: Plan & { id: string },
+  today: LocalDate,
+  week: WeekAmounts,
+  todayAmount: number,
+): WeekStatus | null {
+  if (!isWeekly(h)) return null;
+  const done = weekDone(h, today, week, todayAmount);
+  const target = h.weekTarget ?? 0;
+  return {
+    done,
+    target,
+    met: weekMet(h, done),
+    need: Math.max(0, target - done),
+    daysLeft: daysLeftInWeek(today),
+  };
 }

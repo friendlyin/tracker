@@ -1,7 +1,6 @@
 import type { LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { PeriodKind } from "../../../shared/metrics/periods";
-import { useVariant } from "../../dev/variants";
 import { fmtPeriod } from "../../lib/format";
 import { cx } from "../../ui/cx";
 import { ChevronIcon } from "../../ui/icons";
@@ -48,7 +47,7 @@ export function PeriodBar({ className }: { className?: string }) {
   );
 }
 
-/** A stats screen: the period selector in thumb reach (footer) or under the title (variant). */
+/** A stats screen: the period selector under the title. */
 export function StatsScreen(props: {
   title: ReactNode;
   back: LinkProps["to"];
@@ -56,15 +55,7 @@ export function StatsScreen(props: {
   right?: ReactNode;
   children: ReactNode;
 }) {
-  const place = useVariant("stats.period", { footer: "footer", top: "top" });
   const { children, ...screen } = props;
-  if (place === "footer") {
-    return (
-      <Screen {...screen} footer={<PeriodBar className="pb-3" />}>
-        {children}
-      </Screen>
-    );
-  }
   return (
     <Screen {...screen}>
       <PeriodBar className="mb-2" />

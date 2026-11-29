@@ -95,7 +95,7 @@ export function registerHabitTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "create_habit", {
     description:
-      "Create a habit. kind: check (done or not), time (target in minutes; focus says how its time counts for focus energy), count (target count) or amount (target with a unit such as km or pages). Plan: weekdays (default every day), or period week with weekMeasure days (weekTarget 1–7 days on which target is met) or total (weekTarget for the whole week, target null). Pass a random UUID as id.",
+      "Create a habit. kind: check (done or not), time (target in minutes; focus says how its time counts for focus energy), count (target count) or amount (target with a unit such as km or pages). Plan: weekdays (default every day), or period week with weekMeasure days (weekTarget 1–7 days on which target is met) or total (weekTarget for the whole week, target null). Optional color and icon tell it apart in the app (null: an automatic color, the name's first letter). Pass a random UUID as id.",
     input: z.object({ ...createShape, weekdays: weekdays.optional() }),
     run: async ({ weekdays: w, ...rest }) =>
       forClaude(
@@ -105,7 +105,7 @@ export function registerHabitTools(server: McpServer, ctx: McpCtx) {
 
   tool(server, ctx, "update_habit", {
     description:
-      "Change a habit's name, kind, target, unit, focus, weekdays or weekly plan (period, weekMeasure, weekTarget). Changing the kind or plan needs the fields that go with it (a day habit has weekMeasure and weekTarget null).",
+      "Change a habit's name, kind, target, unit, focus, weekdays, weekly plan (period, weekMeasure, weekTarget), color or icon. Changing the kind or plan needs the fields that go with it (a day habit has weekMeasure and weekTarget null).",
     input: z.object({ id: z.uuid(), ...updateShape, weekdays: weekdays.optional() }),
     run: async ({ id, weekdays: w, ...patch }) =>
       forClaude(await svc.updateHabit(db, userId, id, { ...patch, days: toDays(w) })),

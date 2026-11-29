@@ -28,6 +28,7 @@ a weekly score, WHOOP, mood.
 | 12 | Goals and timers | ✅ |
 | 13 | Weekly score | ✅ |
 | 14 | WHOOP | ✅ |
+| 15 | Design picks, habit identity and a clearer habits screen | ✅ |
 
 Until iteration 6 everything runs locally (`pnpm dev`, local D1, dev user). The phone can open the dev
 server over the home network for testing (`pnpm dev --host`), but the PWA is installed for real only
@@ -594,8 +595,8 @@ MCP: `list_metrics`, `get_metrics` for cross-feature insights.
   change from the first to the last session in the period; needs 3+ sessions. Exercises done without
   weight in most sessions use best reps (`exercise.best_reps`, backfilled by migration 0003). A muscle
   group's trend is the mean of its primary exercises' trends.
-- Variants to pick on the phone: `stats.period` (selector in the footer or under the title),
-  `stats.progress` (sparkline rows or change bars).
+- Variants to pick on the phone: `stats.progress` (sparkline rows or change bars).
+- Design variant chosen (2026-11-29): `stats.period` **top** (the period selector under the title).
 
 **Notes (7b: other features, Overview, day):**
 - Each feature screen has a chart icon next to its settings, opening its stats:
@@ -611,8 +612,8 @@ MCP: `list_metrics`, `get_metrics` for cross-feature insights.
   week or month.
 - Day detail: one day across features from the rollups, with links to its workouts and nutrition,
   paging day by day.
-- Variants to pick on the phone: `home.overview` (header icon or a tile under the grid) and
-  `overview.layout` (strips, matrix or cards).
+- Variants to pick on the phone: `overview.layout` (strips, matrix or cards).
+- Design variant chosen (2026-11-29): `home.overview` **icon** (a chart icon in the home header).
 
 | MCP tool | Service function |
 |---|---|
@@ -658,8 +659,7 @@ conflicts thanks to client-generated IDs. Includes a sync-state indicator.
 - **Indicator** (`src/ui/SyncState.tsx`), in the header of every screen:
   - the count of unsynced writes, hidden when everything is synced;
   - writes the server refused show in the warning color until tapped.
-  - Variants: `icon` (cloud + count), `arrow` (arrow + count) and `line` (a line under the header).
-    To pick on the phone.
+  - Design variant chosen (2026-11-29): **icon** (a cloud and the count).
 - **App updates:** a page left open across a deploy could not load screens it hadn't opened yet
   (Safari: "'text/html' is not a valid JavaScript MIME type").
   - The page now reloads as soon as a new build takes over, and it checks for one whenever the app
@@ -744,15 +744,14 @@ every user gets once is a daily 10-minute meditation, counted as moderate focus.
 - Habits (`/habits`):
   - today's left count;
   - one row per habit: progress against the target, this week's dots (done, missed, still due, blank
-    when not scheduled or before the habit existed);
+    when not scheduled or before the habit existed; replaced in iteration 15);
   - one action per kind: check, +1, + (amount sheet), or play/stop and + minutes for time habits;
   - done habits sink and dim; habits not due today come last and can still be logged;
   - tapping a row shows today's entries, which can be deleted;
   - a running habit timer shows in the footer.
 - Settings (`/habits/settings`): add, edit (name, kind, target, unit, focus, days), remove, reorder.
 - Home tile: habits left today.
-  - Variants to pick on the phone (`habits.tile`): **count** (the number with a bar) or **list**
-    (the next habits with one-tap check and +1).
+  - Design variant chosen (2026-11-29): `habits.tile` **count** (the number with a bar).
 
 **MCP**
 
@@ -894,8 +893,10 @@ habits for past days and habit stats, a rest timer between sets, and a fix for t
 | `list_exercises` / `create_exercise` / `update_exercise` | `restSec`, `unilateral` |
 | `get/set_workout_settings` | `restTimer` |
 
-**Variants to pick on the phone:** `focus.goal` (bar or dots), `habits.day` (week strip or day
-pager), `workouts.rest` (bar or large countdown).
+**Variants to pick on the phone:** `workouts.rest` (bar or large countdown).
+
+**Design variants chosen (2026-11-29):** `habits.day` **pager** (‹ day ›). `focus.goal`: the bar
+over dots, then rebuilt as the top element of the focus screen (iteration 15).
 
 ## Iteration 13: Weekly score ✅
 
@@ -927,8 +928,8 @@ whether a day with nothing logged counts as 0, and the level thresholds. New set
 running week.
 
 **Screens**
-- Home tile "Week": points so far and the level. Variant `score.tile`: a 0–1000 bar, or one thin
-  bar per block.
+- Home tile "Week": points so far and the level over a 0–1000 bar (variant `score.tile`
+  **number**, chosen 2026-11-29, over one thin bar per block).
 - `/score`: the week (paged back with ‹ ›), its points and level, and per block its share of the
   points and what it measured (`4/6 days`, `34/90`, `2/4`, `75%`); then a bar per week for the last
   12 weeks (tap twice to open a week).
@@ -1017,6 +1018,47 @@ The pure parts (nights, recovery bands, matching naps and activities to sessions
 end to end against a local fake WHOOP server: connect, the callback (a replayed state is refused),
 sync, a second sync (no duplicates) and disconnect.
 
+## Iteration 15: Design picks, habit identity and a clearer habits screen ✅
+
+The maintainer picked variants on the phone (recorded in each iteration above; the other variants and
+their code are gone). The habits screen was noisy: every row had a week of dots, a bar and a status,
+and habits looked alike. It now shows only what each habit needs that day.
+
+**Habit identity**
+- Each habit has a color from a muted palette of eight (`habit.color`: blue, teal, olive, ochre,
+  brown, brick, rose, slate; light and dark values in `src/styles.css`) and an icon from a small
+  line set (`habit.icon`, 18 icons), or the first letter of its name.
+- A new habit gets the first color the others don't use (in the app and through MCP). Migration
+  0008 gives existing habits distinct colors in list order.
+- Settings → habit: color swatches and an icon grid under "Look"; the list shows each habit's mark.
+
+**Habits screen**
+- The day pager on top; then three groups (`placeOf` in `shared/habits/logic.ts`):
+  - **today** (no heading): day habits planned that day, and weekly goals that can't wait (a days
+    goal whose needed days equal the days left; a weekly total on Sunday until reached);
+  - **This week**: weekly goals still open that the day can move;
+  - **Done**: done that day.
+- Habits with nothing to do that day (not planned, or the week's goal already met) fold under
+  "Not today · n".
+- No week dots. A day habit shows its progress (`4/10 min`); a weekly goal what it still needs
+  (`1 more day · 4 days left`, `45 min more · today`) or a segmented bar, one segment per day.
+- The habit sheet starts or stops a time habit's timer and checks a check habit, besides adding an
+  amount and deleting entries.
+- Variants to pick on the phone:
+  - `habits.list`: **rows** (the habit's mark in its color, solid with a check once done), **cards**
+    (two columns of tiles in the habit's color; a tap checks a check habit, else opens it), or
+    **stripe** (a color stripe and a fill behind the row as far as it got);
+  - `habits.week`: **need** (what the goal still needs, in words) or **bar** (segments per day).
+
+**Focus goal**
+- The weekly deep focus goal is the top of the focus screen, above sleep and energy, with what is
+  left and the days left (`2 to go · 4 days left`). Sessions show as bar segments.
+- Variant `focus.goal`: **hero** (a large count over a thick bar) or **strip** (one line over an
+  edge-to-edge bar).
+
+**MCP:** `create_habit` / `update_habit` / `list_habits` carry `color` and `icon`.
+`get_habits_day` counts a weekly total as due on the week's last day until it is reached.
+
 ## Backlog
 
 - Workout program modes: upper/lower split, focus on chosen groups.
@@ -1081,3 +1123,4 @@ sync, a second sync (no duplicates) and disconnect.
 | 2026-11-29 | Weekly score: six blocks (calories, protein, water, sets, deep focus, habits) scored 0–1 and weighted into 0–1000 points and levels 1–5; finished days only for day blocks, progress so far for week blocks. Finished weeks are stored on their Monday and rescored when their data changes. |
 | 2026-11-29 | WHOOP syncs on demand (a home button, or Claude), not by cron or webhooks yet. WHOOP sets the real wake and bed time per day (the day schedule gets per-date overrides) and, through recovery, the day's start energy; a manual sleep tap overrides recovery. Tokens are encrypted in D1 with a secret key. |
 | 2026-11-29 | Recovery bands for sleep quality: below 60 % bad, 60–84 % ok, 85 % and up good (instead of WHOOP's 33 / 66 colours). |
+| 2026-11-29 | Design picks: sync state icon, home Overview icon, stats period on top, habits tile count, habits day pager, score tile number. Habits get a color and an icon; the habits screen groups habits into today / this week / done and hides the rest. |

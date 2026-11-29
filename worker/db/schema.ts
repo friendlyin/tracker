@@ -173,6 +173,10 @@ export const habit = sqliteTable(
       .default("day"),
     weekMeasure: text("week_measure", { enum: ["days", "total"] }),
     weekTarget: real("week_target"),
+    /** A palette key (`habitColors`); null: picked from the id. */
+    color: text("color"),
+    /** An icon key (`habitIcons`); null: the name's first letter. */
+    icon: text("icon"),
     position: integer("position").notNull(),
     archivedAt: integer("archived_at"),
     ...timestamps,

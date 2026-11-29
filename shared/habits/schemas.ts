@@ -22,6 +22,40 @@ export type HabitPeriod = (typeof habitPeriods)[number];
 export const weekMeasures = ["days", "total"] as const;
 export type WeekMeasure = (typeof weekMeasures)[number];
 
+/** How a habit is told apart from the others: a palette color and an icon (see shared/habits/look). */
+export const habitColors = [
+  "blue",
+  "teal",
+  "olive",
+  "ochre",
+  "brown",
+  "brick",
+  "rose",
+  "slate",
+] as const;
+export type HabitColor = (typeof habitColors)[number];
+export const habitIcons = [
+  "moon",
+  "sun",
+  "snow",
+  "drop",
+  "breath",
+  "leaf",
+  "book",
+  "pen",
+  "chat",
+  "meal",
+  "clock",
+  "heart",
+  "bolt",
+  "weight",
+  "music",
+  "pill",
+  "globe",
+  "target",
+] as const;
+export type HabitIcon = (typeof habitIcons)[number];
+
 const name = z.string().trim().min(1).max(40);
 const target = z.number().positive().max(100_000);
 const unit = z.string().trim().min(1).max(12);
@@ -41,6 +75,10 @@ const fields = {
   weekMeasure: z.enum(weekMeasures).nullable(),
   /** Weekly goals: days (1–7) for `days`, the week's total for `total`. */
   weekTarget: target.nullable(),
+  /** Null: a color picked from the id. */
+  color: z.enum(habitColors).nullable(),
+  /** Null: the name's first letter. */
+  icon: z.enum(habitIcons).nullable(),
 };
 
 export interface HabitFields {
@@ -53,6 +91,8 @@ export interface HabitFields {
   period: HabitPeriod;
   weekMeasure: WeekMeasure | null;
   weekTarget: number | null;
+  color: HabitColor | null;
+  icon: HabitIcon | null;
 }
 
 /** A weekly total has no daily target. */
@@ -94,6 +134,8 @@ export const createHabitInput = z
     period: z.enum(habitPeriods).default("day"),
     weekMeasure: z.enum(weekMeasures).nullable().default(null),
     weekTarget: target.nullable().default(null),
+    color: z.enum(habitColors).nullable().default(null),
+    icon: z.enum(habitIcons).nullable().default(null),
   })
   .superRefine((h, ctx) => {
     const p = habitProblem(h);

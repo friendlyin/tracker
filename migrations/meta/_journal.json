@@ -57,6 +57,13 @@
       "when": 1795958706899,
       "tag": "0007_whoop",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795963146660,
+      "tag": "0008_habit_look",
+      "breakpoints": true
     }
   ]
 }

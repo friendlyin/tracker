@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { isWeekly, minutesLeft, progress, weekDone } from "../../shared/habits/logic";
+import { nextColor } from "../../shared/habits/look";
 import {
   type CreateHabitInput,
   EVERY_DAY,
@@ -44,6 +45,8 @@ const STARTER: HabitFields = {
   period: "day",
   weekMeasure: null,
   weekTarget: null,
+  color: null,
+  icon: null,
 };
 /** A time in the future beyond clock skew is a mistake. */
 const FUTURE_MS = 5 * 60_000;
@@ -132,6 +135,10 @@ export async function createHabit(
   const done = await findHabit(db, userId, input.id);
   if (done) return toDto(done);
   const { id, ...fields } = input;
+  if (fields.color === null) {
+    const used = (await activeRows(db, userId)).map((r) => toDto(r).color);
+    fields.color = nextColor(used);
+  }
   await insertHabit(db, userId, id, fields, Date.now());
   return activeHabit(db, userId, id);
 }

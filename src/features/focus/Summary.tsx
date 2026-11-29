@@ -1,6 +1,7 @@
 import { isRestore, type SessionKind } from "../../../shared/focus/schemas";
 import type { FocusInputsDto, FocusStateDto } from "../../../shared/focus/types";
 import type { LevelState } from "../../../shared/level/engine";
+import { daysLeftInWeek } from "../../../shared/time";
 import { useVariant } from "../../dev/variants";
 import { fmtDuration, fmtElapsed } from "../../lib/format";
 import { useNow } from "../../lib/useNow";
@@ -117,59 +118,93 @@ export function Totals({ st }: { st: FocusStateDto }) {
   );
 }
 
-/** This week's deep focus goal. Variant `focus.goal`: a bar, or one dot per session. */
+/**
+ * This week's deep focus goal, the top of the focus screen. Variant `focus.goal`: `hero` (a large
+ * count over a thick bar) or `strip` (one line over an edge-to-edge bar). Sessions show as segments.
+ */
 export function WeekGoal({ st }: { st: FocusStateDto }) {
   const goal = st.week.goal;
-  const View = useVariant("focus.goal", { bar: GoalBar, dots: GoalDots });
+  const View = useVariant("focus.goal", { hero: GoalHero, strip: GoalStrip });
   if (!goal) return null;
   const done = goal.unit === "sessions" ? st.week.sessions : st.week.minutes;
-  return <View done={done} target={goal.target} unit={goal.unit} />;
+  return (
+    <View done={done} target={goal.target} unit={goal.unit} daysLeft={daysLeftInWeek(st.date)} />
+  );
 }
 
-type GoalProps = { done: number; target: number; unit: "sessions" | "minutes" };
+type GoalProps = {
+  done: number;
+  target: number;
+  unit: "sessions" | "minutes";
+  /** Days left in the week, today included. */
+  daysLeft: number;
+};
 
-const goalText = ({ done, target, unit }: GoalProps) =>
-  unit === "sessions"
-    ? `${done}/${target}`
-    : `${fmtDuration(done * MIN)} / ${fmtDuration(target * MIN)}`;
+const met = (p: GoalProps) => p.done >= p.target;
 
-function GoalBar(p: GoalProps) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between text-[13px]">
-        <span className="text-ink-2">Deep this week</span>
-        <span className="num">{goalText(p)}</span>
+const amount = (n: number, unit: GoalProps["unit"]) =>
+  unit === "sessions" ? String(n) : fmtDuration(n * MIN);
+
+/** "2 to go · 4 days left", "1 to go · today", "done". */
+function leftText(p: GoalProps) {
+  if (met(p)) return "done";
+  const days = p.daysLeft === 1 ? "today" : `${p.daysLeft} days left`;
+  return `${amount(p.target - p.done, p.unit)} to go · ${days}`;
+}
+
+/** Thick bar; one segment per session when there are few enough. */
+function GoalTrack({ p, className }: { p: GoalProps; className?: string }) {
+  const fill = met(p) ? "bg-ok" : "bg-accent";
+  if (p.unit === "sessions" && p.target <= 14)
+    return (
+      <div className={cx("flex gap-1", className)} aria-hidden>
+        {Array.from({ length: p.target }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: one segment per session of the goal
+          <span key={i} className={cx("h-full flex-1", i < p.done ? fill : "bg-line")} />
+        ))}
       </div>
-      <ProgressBar
-        className="mt-2"
-        value={p.done}
-        max={p.target}
-        tone={p.done >= p.target ? "ok" : "accent"}
+    );
+  return (
+    <div className={cx("bg-line", className)} aria-hidden>
+      <div
+        className={cx("h-full", fill)}
+        style={{ width: `${Math.min(1, p.done / p.target) * 100}%` }}
       />
     </div>
   );
 }
 
-function GoalDots(p: GoalProps) {
-  // Minutes have too many units for dots: ten steps of the target.
-  const n = p.unit === "sessions" ? p.target : 10;
-  const filled = p.unit === "sessions" ? p.done : Math.floor((p.done / p.target) * 10);
+function GoalHero(p: GoalProps) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-[13px] text-ink-2">Deep this week</span>
-      <div className="flex flex-1 flex-wrap gap-1.5">
-        {Array.from({ length: Math.min(n, 30) }, (_, i) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions
-            key={i}
-            className={cx(
-              "size-2.5 rounded-full",
-              i < filled ? (p.done >= p.target ? "bg-ok" : "bg-accent") : "bg-surface",
-            )}
-          />
-        ))}
+    <div>
+      <div className="flex items-baseline gap-2">
+        <span className="num text-[40px] leading-none font-semibold">{amount(p.done, p.unit)}</span>
+        <span className="num text-[17px] text-ink-2">/ {amount(p.target, p.unit)}</span>
+        <span className="ml-auto text-[13px] text-ink-2">Deep this week</span>
       </div>
-      <span className="num text-[13px]">{goalText(p)}</span>
+      <GoalTrack p={p} className="mt-3 h-3" />
+      <div className={cx("num mt-2 text-[13px]", met(p) ? "text-ok" : "text-ink-2")}>
+        {leftText(p)}
+      </div>
+    </div>
+  );
+}
+
+function GoalStrip(p: GoalProps) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[17px] font-semibold">
+          Deep{" "}
+          <span className="num">
+            {amount(p.done, p.unit)}/{amount(p.target, p.unit)}
+          </span>
+        </span>
+        <span className={cx("num text-[13px]", met(p) ? "text-ok" : "text-ink-2")}>
+          {leftText(p)}
+        </span>
+      </div>
+      <GoalTrack p={p} className="-mx-4 mt-2 h-2" />
     </div>
   );
 }

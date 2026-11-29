@@ -546,6 +546,11 @@ function FocusScreen() {
     >
       {st && d && (
         <>
+          {st.week.goal && (
+            <div className="mt-2 mb-6">
+              <WeekGoal st={st} />
+            </div>
+          )}
           <div className="mt-2">
             <SleepPicker st={st} />
             <Night st={st} sleep={d.sleep.find((x) => x.date === st.date)} />
@@ -555,9 +560,6 @@ function FocusScreen() {
           </div>
           <div className="mt-8">
             <Totals st={st} />
-          </div>
-          <div className="mt-6">
-            <WeekGoal st={st} />
           </div>
           <Entries entries={today} effects={effects} onEdit={setEditing} />
         </>

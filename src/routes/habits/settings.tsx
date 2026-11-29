@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { type FocusKind, focusKinds } from "../../../shared/focus/schemas";
+import { colorOf, letterOf, nextColor } from "../../../shared/habits/look";
 import {
   EVERY_DAY,
   type HabitFields,
   type HabitKind,
   type HabitPeriod,
+  habitColors,
+  habitIcons,
   habitKinds,
   habitProblem,
   type WeekMeasure,
@@ -17,10 +20,11 @@ import {
   useHabitsDay,
   useUpdateHabit,
 } from "../../features/habits/api";
+import { HabitGlyph, hcStyle, IconGlyph } from "../../features/habits/look";
 import { Button } from "../../ui/Button";
 import { Choices } from "../../ui/Choices";
 import { cx } from "../../ui/cx";
-import { ChevronIcon, PlusIcon } from "../../ui/icons";
+import { CheckIcon, ChevronIcon, PlusIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
 import { Segmented } from "../../ui/Segmented";
 import { Sheet } from "../../ui/Sheet";
@@ -111,8 +115,88 @@ function DaysPicker({ value, onChange }: { value: number; onChange: (v: number) 
 
 const label = "mt-5 mb-2 text-[13px] font-medium text-ink-3";
 
+/** The palette; a habit without a chosen color shows the one picked from its id. */
+function ColorPicker({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: HabitFields["color"];
+  onChange: (c: HabitFields["color"]) => void;
+}) {
+  const shown = colorOf({ id, color: value });
+  return (
+    <div className="grid grid-cols-8 gap-1">
+      {habitColors.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-label={c}
+          aria-pressed={c === shown}
+          onClick={() => onChange(c)}
+          style={{ background: `var(--h-${c})` }}
+          className="grid h-11 place-items-center rounded-md text-on-ink active:opacity-60"
+        >
+          {c === shown && <CheckIcon className="size-5" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The name's first letter, or one of the icons. */
+function IconPicker({
+  f,
+  onChange,
+}: {
+  f: HabitFields;
+  onChange: (i: HabitFields["icon"]) => void;
+}) {
+  const cell = (on: boolean) =>
+    cx(
+      "grid h-11 place-items-center rounded-md active:opacity-60",
+      on ? "bg-(--hc) text-on-ink" : "bg-surface text-(--hc)",
+    );
+  return (
+    <div className="grid grid-cols-7 gap-1">
+      <button
+        type="button"
+        aria-label="First letter"
+        aria-pressed={f.icon === null}
+        onClick={() => onChange(null)}
+        className={cell(f.icon === null)}
+      >
+        <span className="text-[19px] leading-none font-semibold">{letterOf(f.name)}</span>
+      </button>
+      {habitIcons.map((i) => (
+        <button
+          key={i}
+          type="button"
+          aria-label={i}
+          aria-pressed={f.icon === i}
+          onClick={() => onChange(i)}
+          className={cell(f.icon === i)}
+        >
+          <IconGlyph icon={i} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Create (no `habit`) or edit a habit. */
-function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }) {
+function EditSheet({
+  habit,
+  used,
+  onClose,
+}: {
+  habit?: HabitDto;
+  /** The other habits' colors: a new habit starts with the next free one. */
+  used: HabitDto["color"][];
+  onClose: () => void;
+}) {
+  const id = habit?.id ?? "new";
   const create = useCreateHabit();
   const update = useUpdateHabit();
   const archive = useArchiveHabit();
@@ -127,6 +211,8 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
       period: "day",
       weekMeasure: null,
       weekTarget: null,
+      color: nextColor(used),
+      icon: null,
     },
   );
   /** Keeps the target fields consistent with the kind, period and measure. */
@@ -275,6 +361,13 @@ function EditSheet({ habit, onClose }: { habit?: HabitDto; onClose: () => void }
           </div>
         </>
       )}
+      <div className={label}>Look</div>
+      <div style={hcStyle({ id, color: f.color })}>
+        <ColorPicker id={id} value={f.color} onChange={(color) => set({ color })} />
+        <div className="mt-2">
+          <IconPicker f={f} onChange={(icon) => set({ icon })} />
+        </div>
+      </div>
       <Button
         className="mt-6"
         disabled={invalid}
@@ -339,10 +432,16 @@ function HabitSettings() {
             <button
               type="button"
               onClick={() => setEditing(h)}
-              className="min-w-0 flex-1 py-2 text-left active:opacity-60"
+              style={hcStyle(h)}
+              className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left active:opacity-60"
             >
-              <div className="truncate text-[17px]">{h.name}</div>
-              <div className="text-[13px] text-ink-2">{summary(h)}</div>
+              <span className="grid size-11 shrink-0 place-items-center rounded-md bg-(--hc)/15 text-(--hc)">
+                <HabitGlyph h={h} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[17px]">{h.name}</span>
+                <span className="block text-[13px] text-ink-2">{summary(h)}</span>
+              </span>
             </button>
             <button
               type="button"
@@ -370,6 +469,7 @@ function HabitSettings() {
           <EditSheet
             key={editing === "new" ? "new" : editing.id}
             habit={editing === "new" ? undefined : editing}
+            used={habits.map((h) => h.color)}
             onClose={() => setEditing(null)}
           />
         )}
