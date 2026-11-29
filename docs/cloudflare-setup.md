@@ -218,7 +218,9 @@ Without these secrets the app works as before and Settings shows no WHOOP sectio
    - privacy policy URL: `https://<app-host>/privacy`;
    - redirect URL: `https://<app-host>/api/whoop/callback` (add
      `http://localhost:5173/api/whoop/callback` to try it locally);
-   - scopes: `read:recovery`, `read:sleep`, `read:cycles`, `read:workout`, `read:profile`, `offline`.
+   - scopes: `read:recovery`, `read:sleep`, `read:cycles`, `read:workout`, `read:profile`. The
+     dashboard has no `offline` scope: the app asks for it when connecting, so it can sync later
+     without a new login.
 
    A new app is on WHOOP's Sandbox tier: up to 10 WHOOP members can connect, with no review. That
    covers a household.
