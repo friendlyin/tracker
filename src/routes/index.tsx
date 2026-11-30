@@ -130,7 +130,7 @@ const TONE: Record<string, Tone> = {
 };
 
 function Tiles({ items }: { items: Widget[] }) {
-  const toneOf = useToneOf();
+  const toneOf = useToneOf("home");
   return (
     <div className="grid grid-cols-2 gap-2">
       {items.map((w) => (

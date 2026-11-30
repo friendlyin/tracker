@@ -4,8 +4,8 @@
  * Design tokens. Flat and neutral: ink on paper, one accent for progress, one warning color for
  * urgency/risk, green only for "done". No gradients, shadows or blur (see CLAUDE.md).
  * Habits carry an identity color from a small muted palette (--h-*), used through --hc.
- * With the color theme (variant `theme.color`), each feature's screens and tiles set --accent to
- * the feature's color (--f-*). Focus session kinds have colors too (--k-*: drains warm, rest cool).
+ * With the color theme (variant `theme.color`; `theme.home` for the home tiles), each feature's
+ * screens and tiles set --accent to the feature's color (--f-*). Focus session kinds have colors too (--k-*: drains warm, rest cool).
  */
 :root {
   --paper: #fafaf8;

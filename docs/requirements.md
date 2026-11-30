@@ -1068,7 +1068,8 @@ doesn't, tell things apart by color. Every change is a new variant next to the s
 
 | Variant | Options | What the new option changes |
 |---|---|---|
-| `theme.color` | **mono**, **color** | Each feature has a color (workouts blue, nutrition ochre, water teal, focus rose, habits olive; the week stays ink). Its screens, home tile name and bar, Overview row and charts take it (`--accent` per screen, `src/ui/tone.ts`). Warnings stay orange, done stays green. |
+| `theme.color` | **mono**, **color** | Each feature has a color (workouts blue, nutrition ochre, water teal, focus rose, habits olive; the week stays ink). Its screens, Overview row and charts take it (`--accent` per screen, `src/ui/tone.ts`). Warnings stay orange, done stays green. |
+| `theme.home` | **mono**, **color** | The same for the home screen's tiles (name and bar), chosen apart from `theme.color` so home can stay mono while the feature screens take color. |
 | `focus.layout` | **stack**, **timeline** | The night folds into one line (`Sleep good · woke 06:40 · recovery 72`) that opens its controls; energy as a curve since waking with the day's sessions under it in their kinds' colors (drains warm, rest cool); minutes only for the kinds that happened; a color mark per session. |
 | `score.layout` | **list**, **gains**, **tiles** | `gains`: the points on one bar split by block in their colors, with the level marks and "430 to level 2"; blocks ordered by the points they can still add. `tiles`: one tile per block. |
 | `stats.section` | **tall**, **compact** | Every stats screen: 60px charts, no chart for fewer than 3 data points. Focus stats: the time below each threshold in one row; time by kind on one colored bar with the moderate tags in one line. |
