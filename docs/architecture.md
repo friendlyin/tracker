@@ -249,8 +249,15 @@ every MCP tool uses. Each invited person connects their own Claude with their ow
   service worker never answers `/cdn-cgi/` either.
 - It goes to the login on its own at most once a minute, so a setup where the login does not stick
   cannot loop. Meanwhile the header shows a **Log in** button.
-- While logged out, a device cannot fetch app updates (Access redirects `sw.js` too); they arrive
-  after the next login.
+- A device stuck on an older build (whose service worker answers the login callback too) cannot
+  log in or update while Access redirects its `sw.js`. So `/sw.js` bypasses Access and the Worker
+  answers it (`worker/sw.ts`): a valid Access JWT (header or `CF_Authorization` cookie) gets the
+  real service worker, anything else a reset script that removes the service worker and its caches
+  and reloads the page, which then goes through the login. Without the bypass nothing changes:
+  Access lets only logged-in devices through.
+- **Log out** (Settings) sends queued writes if it can, then removes the service worker, the
+  caches and IndexedDB (cached data and unsynced writes: they belong to this login), and opens
+  Access's `/cdn-cgi/access/logout`. The next visit loads the app afresh through the login.
 
 API responses are never served from the service-worker cache: `/api`, `/mcp` and the auth paths are
 excluded. Freshness is handled by TanStack Query.

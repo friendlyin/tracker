@@ -23,6 +23,7 @@ import { refreshNotify, runDue, vapidFrom } from "./services/notify";
 import { getDayStatus } from "./services/nutrition";
 import { ensureUser, updateProfile } from "./services/users";
 import { getActiveWorkout, getWeekPlan } from "./services/workouts";
+import { serviceWorker } from "./sw";
 
 function toMe(u: User): MeDto {
   const { id, email, name, timezone, wakeTime, sleepTime } = u;
@@ -100,6 +101,7 @@ async function devMcp(req: Request, env: Env): Promise<Response | null> {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === "/sw.js") return serviceWorker(req, env);
     if (isLocalHost(url.hostname)) {
       const dev = await devMcp(req, env);
       if (dev) return dev;

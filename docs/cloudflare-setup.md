@@ -108,13 +108,15 @@ See [architecture.md §3](architecture.md#3-authentication) for why. Zero Trust 
    hex string). The text there about a "token validation script" refers to the Worker's own check
    (`worker/auth.ts`); nothing else to set up. The team domain is
    `https://<team>.cloudflareaccess.com`. Store both as secrets (A7).
-6. **Bypass for Claude:** add a second Access application (**Self-hosted and private**, name
-   `tracker-mcp`) with four **public hostname** destinations on `<app-host>`, paths `mcp`, `token`,
-   `register` and `.well-known`. Delete any **Workers** destination the dialog adds: it belongs to
+6. **Bypass for Claude and app updates:** add a second Access application (**Self-hosted and
+   private**, name `tracker-mcp`) with five **public hostname** destinations on `<app-host>`, paths
+   `mcp`, `token`, `register`, `.well-known` and `sw.js`. Delete any **Workers** destination the dialog adds: it belongs to
    the first application, and keeping it fails with "destination belongs to another application".
    Give it one policy with Action **Bypass**, Include **Everyone**. Access applies the application
    with the most specific path. These are the machine endpoints Claude calls; the Worker protects
-   them with its own OAuth tokens. `/authorize` is *not* bypassed: it is where you log in and allow
+   them with its own OAuth tokens. `sw.js` is the app's service worker: the Worker gives the real one
+   only to a logged-in device, and any other device a script that clears its cached copy of the app,
+   so a phone whose login expired gets back to the login page (architecture.md, "Expired login"). `/authorize` is *not* bypassed: it is where you log in and allow
    Claude, so it stays behind the login. Check in a private window: `https://<app-host>/mcp` answers
    with an error (401) and no login page; `https://<app-host>/authorize` shows the login page.
 

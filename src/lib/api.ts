@@ -1,4 +1,4 @@
-import { del, get, set } from "idb-keyval";
+import { clear, del, get, set } from "idb-keyval";
 import { useSyncExternalStore } from "react";
 import { uuidv7 } from "../../shared/id";
 import { loginUrl, shouldAutoLogin } from "../../shared/login";
@@ -60,6 +60,7 @@ export function goToLogin() {
  * not stick must not loop). Then the header shows a log-in button instead.
  */
 function needLogin() {
+  if (loggingOut) return;
   setLoginNeeded(true);
   if (import.meta.env.DEV) return;
   let last: number | null = null;
@@ -74,6 +75,41 @@ function needLogin() {
 
 function loggedIn() {
   setLoginNeeded(false);
+}
+
+let loggingOut = false;
+
+/** Ends the Access session (its logout page clears the login cookie on this host and at Access). */
+export const LOGOUT_PATH = "/cdn-cgi/access/logout";
+
+/**
+ * Logs out and forgets this device's copy of the app: the service worker and its cached app, the
+ * cached data and unsynced writes. The next visit goes through the login and loads the app afresh.
+ * Unsynced writes are sent first if the session still allows it; the rest belong to this login and
+ * must not be sent as whoever logs in next.
+ */
+export async function logOut() {
+  loggingOut = true;
+  const settle = (p: Promise<unknown> | undefined) => p?.catch(() => {});
+  await Promise.race([settle(outbox.flush()), new Promise((r) => setTimeout(r, 5_000))]);
+  queryClient.clear();
+  await Promise.all([
+    settle(
+      navigator.serviceWorker
+        ?.getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister()))),
+    ),
+    settle(
+      globalThis.caches?.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
+    ),
+    settle(clear()),
+  ]);
+  try {
+    sessionStorage.clear();
+  } catch {
+    // ignore
+  }
+  window.location.replace(import.meta.env.DEV ? "/" : LOGOUT_PATH);
 }
 
 /** The API never redirects; a redirect is Access sending an expired session to its login page. */

@@ -5,7 +5,8 @@ import { resetVariants, setDevMode, useDevState } from "../dev/variants";
 import { NotificationsSection } from "../features/NotificationsSection";
 import { useMe, useUpdateMe } from "../features/profile";
 import { WhoopSection } from "../features/whoop/WhoopSection";
-import { deviceTimeZone } from "../lib/api";
+import { deviceTimeZone, logOut, useOutbox } from "../lib/api";
+import { useConfirm } from "../lib/useConfirm";
 import { Row, SectionLabel } from "../ui/Row";
 import { Screen } from "../ui/Screen";
 import { Toggle } from "../ui/Toggle";
@@ -49,6 +50,9 @@ function Settings() {
           {me.data?.timezone ?? deviceTimeZone()}
         </span>
       </Row>
+      <Row>
+        <LogOut />
+      </Row>
 
       <SectionLabel>Day</SectionLabel>
       <Row>
@@ -86,5 +90,32 @@ function Settings() {
         </Row>
       )}
     </Screen>
+  );
+}
+
+/** Two taps; the second says how many unsynced entries would be lost. */
+function LogOut() {
+  const confirm = useConfirm();
+  const { pending } = useOutbox();
+  const [busy, setBusy] = useState(false);
+  const label = !confirm.armed
+    ? "Log out"
+    : pending > 0
+      ? `Log out, lose ${pending} unsynced`
+      : "Log out?";
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      className="min-h-13 flex-1 text-left text-[17px] text-warn disabled:opacity-40"
+      onClick={() =>
+        confirm.run(() => {
+          setBusy(true);
+          void logOut();
+        })
+      }
+    >
+      {label}
+    </button>
   );
 }

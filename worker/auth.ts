@@ -35,7 +35,18 @@ export function isLocalHost(host: string): boolean {
 export async function identify(req: Request, env: Env): Promise<string | null> {
   if (env.DEV_USER_EMAIL && isLocalHost(new URL(req.url).hostname)) return env.DEV_USER_EMAIL;
 
-  const token = req.headers.get("cf-access-jwt-assertion");
+  return verifyAccessToken(req.headers.get("cf-access-jwt-assertion"), env);
+}
+
+/** The Access login cookie: the same JWT that Access passes in `Cf-Access-Jwt-Assertion`. */
+export function accessCookie(req: Request): string | null {
+  const cookie = req.headers.get("cookie") ?? "";
+  const m = /(?:^|;\s*)CF_Authorization=([^;]+)/.exec(cookie);
+  return m?.[1] ?? null;
+}
+
+/** The email in an Access JWT, if it is valid for this application. Fails closed. */
+export async function verifyAccessToken(token: string | null, env: Env): Promise<string | null> {
   if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
 
   const issuer = normalizeTeamDomain(env.ACCESS_TEAM_DOMAIN);
