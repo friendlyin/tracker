@@ -1,6 +1,7 @@
 import { del, get, set } from "idb-keyval";
 import { useSyncExternalStore } from "react";
 import { uuidv7 } from "../../shared/id";
+import { loginUrl, shouldAutoLogin } from "../../shared/login";
 import { createOutbox, type Op } from "./outbox";
 import { queryClient } from "./queryClient";
 
@@ -20,30 +21,59 @@ export class ApiError extends Error {
 
 export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-const RELOAD_FLAG = "auth.reloaded";
+const LOGIN_AT = "auth.loginAt";
+
+let loginNeeded = false;
+const loginListeners = new Set<() => void>();
+
+function setLoginNeeded(next: boolean) {
+  if (loginNeeded === next) return;
+  loginNeeded = next;
+  for (const l of loginListeners) l();
+}
+
+/** The Access session expired and the app could not get through the login on its own. */
+export const useLoginNeeded = () =>
+  useSyncExternalStore(
+    (l) => {
+      loginListeners.add(l);
+      return () => loginListeners.delete(l);
+    },
+    () => loginNeeded,
+  );
 
 /**
- * The Access session expired: a full reload goes through the Cloudflare Access login. Only once per
- * session, so a misconfiguration does not cause a reload loop.
+ * Goes through the Cloudflare Access login and back to this screen. A reload would not: the service
+ * worker answers it with the cached app, which never reaches Access.
  */
-function reloadForLogin() {
-  if (import.meta.env.DEV) return;
+export function goToLogin() {
   try {
-    if (!sessionStorage.getItem(RELOAD_FLAG)) {
-      sessionStorage.setItem(RELOAD_FLAG, "1");
-      window.location.reload();
-    }
+    sessionStorage.setItem(LOGIN_AT, String(Date.now()));
   } catch {
     // ignore
   }
+  window.location.assign(loginUrl(window.location.pathname + window.location.search));
+}
+
+/**
+ * The Access session expired: go to the login, unless the app just did (a setup where the login does
+ * not stick must not loop). Then the header shows a log-in button instead.
+ */
+function needLogin() {
+  setLoginNeeded(true);
+  if (import.meta.env.DEV) return;
+  let last: number | null = null;
+  try {
+    const raw = sessionStorage.getItem(LOGIN_AT);
+    last = raw === null ? null : Number(raw);
+  } catch {
+    // ignore
+  }
+  if (shouldAutoLogin(last, Date.now())) goToLogin();
 }
 
 function loggedIn() {
-  try {
-    sessionStorage.removeItem(RELOAD_FLAG);
-  } catch {
-    // ignore
-  }
+  setLoginNeeded(false);
 }
 
 /** The API never redirects; a redirect is Access sending an expired session to its login page. */
@@ -76,7 +106,7 @@ export const outbox = createOutbox({
     return res.status;
   },
   onDrained: () => void queryClient.invalidateQueries(),
-  onAuth: reloadForLogin,
+  onAuth: needLogin,
   newId: () => uuidv7(),
   timeZone: deviceTimeZone,
 });
@@ -96,7 +126,7 @@ export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.get
 export async function api<T>(path: string): Promise<T> {
   await outbox.flush();
   const res = await request(path, "GET", deviceTimeZone());
-  if (needsLogin(res)) reloadForLogin();
+  if (needsLogin(res)) needLogin();
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new ApiError(res.status || 401, text || res.statusText);
@@ -124,10 +154,11 @@ export async function apiNow<T = unknown>(
   body?: unknown,
 ): Promise<T | null> {
   const res = await request(path, method, deviceTimeZone(), body);
-  if (needsLogin(res)) reloadForLogin();
+  if (needsLogin(res)) needLogin();
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new ApiError(res.status || 401, text || res.statusText);
   }
+  loggedIn();
   return res.status === 204 ? null : ((await res.json()) as T);
 }

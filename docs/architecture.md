@@ -214,7 +214,7 @@ every MCP tool uses. Each invited person connects their own Claude with their ow
   (`x-timezone`).
   - 2xx or 404: the write is removed.
   - Other 4xx: removed and counted as refused (the header indicator shows it).
-  - 401, or a redirect to the Access login: the write is kept, and the app reloads into the login.
+  - 401, or a redirect to the Access login: the write is kept, and the app goes to the login (below).
   - 5xx or network failure: the write is kept and retried after 2 s, 5 s, 15 s, then every 60 s.
 - It also flushes when the network comes back, the app comes to the front, a write is queued or a
   read runs: `api()` sends the queue first, so a refetch includes every write made so far. Once the
@@ -237,6 +237,20 @@ every MCP tool uses. Each invited person connects their own Claude with their ow
   so updates land on open.
 - A chunk that still fails to load (`vite:preloadError`) triggers one reload.
 - Queued writes survive these reloads.
+
+**Expired login.**
+- The Access session lasts as long as its policy says (a month in the setup guide). After that the
+  cached app still opens, but every `/api/` request is redirected to the Access login.
+- The app then navigates to `/api/login?to=<screen>` (`shared/login.ts`). The service worker never
+  answers `/api/`, so the navigation reaches Access, which shows its login page; afterwards the Worker
+  sends the browser back to the screen. A plain reload would not work: the service worker answers it
+  with the cached app.
+- The login ends at Cloudflare's `/cdn-cgi/access/authorized`, which sets the session cookie, so the
+  service worker never answers `/cdn-cgi/` either.
+- It goes to the login on its own at most once a minute, so a setup where the login does not stick
+  cannot loop. Meanwhile the header shows a **Log in** button.
+- While logged out, a device cannot fetch app updates (Access redirects `sw.js` too); they arrive
+  after the next login.
 
 API responses are never served from the service-worker cache: `/api`, `/mcp` and the auth paths are
 excluded. Freshness is handled by TanStack Query.

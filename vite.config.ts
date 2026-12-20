@@ -50,8 +50,11 @@ export default defineConfig({
         clientsClaim: true,
         // Push and notification taps (public/push-sw.js).
         importScripts: ["/push-sw.js"],
-        // Precache the app shell only; never serve API/MCP/auth from the SW cache.
+        // Precache the app shell only; never serve API/MCP/auth from the SW cache. `/cdn-cgi/` is
+        // Cloudflare's own: the Access login ends at /cdn-cgi/access/authorized, which sets the
+        // session cookie, and answering it with the app shell leaves the user logged out.
         navigateFallbackDenylist: [
+          /^\/cdn-cgi\//,
           /^\/api\//,
           /^\/mcp/,
           /^\/authorize/,

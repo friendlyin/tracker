@@ -1,5 +1,6 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import { appPath } from "../shared/login";
 import { type HomeDto, type MeDto, profilePatchSchema } from "../shared/profile";
 import { localDate } from "../shared/time";
 import { type AppEnv, identify, isLocalHost, isLoopback, requireUser } from "./auth";
@@ -34,6 +35,9 @@ const api = new Hono<AppEnv>()
     const row = await c.env.DB.prepare("select 1 as ok").first<{ ok: number }>();
     return c.json({ ok: row?.ok === 1 });
   })
+  // Where the app sends an expired session. It is a navigation the service worker never answers, so
+  // it reaches Cloudflare Access, which logs the user in first; then it returns to the app.
+  .get("/login", (c) => c.redirect(appPath(c.req.query("to")), 302))
   .use(requireUser)
   // Any change can move a reminder (a drink, a session, settings, the day schedule): replan after
   // every successful write, without delaying the answer.
