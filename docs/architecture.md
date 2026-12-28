@@ -180,8 +180,9 @@ every MCP tool uses. Each invited person connects their own Claude with their ow
   can be tested locally too. In production every request needs an OAuth token (§3).
 - Times are exchanged as local ISO 8601 with offset. The SDK's default schema validator (Ajv) compiles
   with `new Function`, which Workers forbid, so the server uses the `@cfworker/json-schema` validator.
-- Connect from claude.ai: Settings → Connectors → Add custom connector → paste the URL. It works on
-  Claude mobile once it is added on the web.
+- Connect from claude.ai: the app's Settings → Claude opens Claude's "Add custom connector" dialog
+  prefilled through its install link (`shared/claude.ts`), or shows the URL to copy. The URL comes from
+  the page's own origin. It works on Claude mobile once it is added on the web.
 - Connect from Claude Code: `claude mcp add --transport http tracker https://<app-host>/mcp`.
 - Tools follow the domain: `log_meal`, `get_day_summary`, `log_water`, `get_exercise_history`,
   `get_metrics`, and so on. Each iteration lists its tools in `docs/requirements.md`.

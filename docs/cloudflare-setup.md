@@ -184,16 +184,23 @@ then an **Allow** page. Nothing to set up beyond A6 step 6:
 - No secrets.
 
 ### B1. Connect Claude
-- **claude.ai** (web; then also available in the desktop and mobile apps): Settings → **Connectors** →
-  **Add custom connector** → URL `https://<app-host>/mcp`.
-  - **OAuth client:** choose **Claude's published identity** (a client ID metadata document). The
-    Allow page then shows "Published by claude.ai". If that fails, **Register automatically** (dynamic
-    registration) also works. "Your own OAuth client" is not supported.
-  - **Connect** → log in with the email code → **Allow**.
+- **claude.ai** (web; then also available in the desktop and mobile apps): in the app, **Settings →
+  Claude → Connect** opens Claude's connector dialog with the name and address filled in. Then
+  **Continue** → **Add** → **Connect** → log in with the email code → **Allow**.
+  - By hand: https://claude.ai/customize/connectors → **Add** → **Add custom connector** → URL
+    `https://<app-host>/mcp` (Settings → Claude → **Copy**).
+  - If the link opens the Claude mobile app instead of the dialog, do this once in a computer's
+    browser.
+  - **OAuth client:** keep **Claude's OAuth client (CIMD)**, also labelled **Claude's published
+    identity**. The Allow page then shows "Published by claude.ai". If that fails, **Automatic
+    registration (DCR)** also works. "Your own OAuth client" is not supported.
+  - Claude's Free plan allows one custom connector. On Team and Enterprise plans an owner adds it
+    first.
 - **Claude Code:** `claude mcp add --transport http tracker https://<app-host>/mcp`, then run `/mcp`
   inside Claude Code and log in the same way.
 
-Each invited person connects their own Claude with their own account and sees only their own data.
+Each invited person must be on the Access allowlist (A6 step 3). They connect their own Claude, log in
+with their own email and see only their own data.
 Claude stays connected as long as it uses the app at least once every 30 days; after that it asks
 to log in again.
 

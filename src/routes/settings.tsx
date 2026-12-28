@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { resetVariants, setDevMode, useDevState } from "../dev/variants";
+import { ClaudeSection } from "../features/ClaudeSection";
 import { NotificationsSection } from "../features/NotificationsSection";
 import { useMe, useUpdateMe } from "../features/profile";
 import { WhoopSection } from "../features/whoop/WhoopSection";
@@ -75,6 +76,7 @@ function Settings() {
       </Row>
 
       <NotificationsSection />
+      <ClaudeSection />
       <WhoopSection result={whoop} />
 
       <SectionLabel>Development</SectionLabel>

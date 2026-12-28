@@ -560,6 +560,9 @@ Everything from iterations 1–5 goes live on your own Cloudflare account.
   stays connected while used (refresh grant with a 30-day idle expiry). No secrets; OAuth state in
   KV (`OAUTH_KV`, created on deploy). MCP server version 0.6.0. Verified: claude.ai connects with
   its published identity (client ID metadata document).
+- **Settings → Claude** (2026-12-28): each person connects their own Claude from the app, by a link
+  that opens Claude's connector dialog filled in, or by copying the MCP address. Variant
+  `settings.claude`: **link** (one row) or **steps** (the three steps, with the email to log in as).
 - Install the PWA on the phone. ✅ Production starts fresh; local test data stays local.
 
 ## Iteration 7: Stats engine and Overview ✅
@@ -1078,7 +1081,7 @@ doesn't, tell things apart by color. Every change is a new variant next to the s
 | `workouts.budget` | **grid**, **plan** | Groups by what today asks (today's sets, later this week, done) like habits; orange only on a group at risk, no outlines. |
 
 Still open from before: `workouts.today`, `workouts.rest`, `stats.progress`, `overview.layout`,
-`habits.list`, `habits.week`, `focus.goal`.
+`habits.list`, `habits.week`, `focus.goal`. Added later: `settings.claude` (iteration 6).
 
 Implementation notes: feature and focus-kind colors are tokens in `src/styles.css` (`--f-*`, `--k-*`)
 built from the habit palette. Charts draw in the accent (ink in mono, so the mono look is unchanged).
