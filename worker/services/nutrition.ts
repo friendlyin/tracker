@@ -27,6 +27,7 @@ import type {
   MealDto,
   NutritionDayDto,
   NutritionDayStatusDto,
+  NutritionDaySummaryDto,
   NutritionHistoryDayDto,
 } from "../../shared/nutrition/types";
 import { addDays, localDate } from "../../shared/time";
@@ -199,18 +200,23 @@ async function averages(db: Db, userId: string, date: string, today: string) {
   });
 }
 
-/** `today`: the user's local date. */
-export async function getDay(
+export async function getDay(db: Db, userId: string, date: string): Promise<NutritionDayDto> {
+  const { status, meals, supplements } = await dayBase(db, userId, date);
+  return { ...status, meals, supplements };
+}
+
+/** The day with its 7-day averages. `today`: the user's local date. */
+export async function getDaySummary(
   db: Db,
   userId: string,
   date: string,
   today: string,
-): Promise<NutritionDayDto> {
-  const [{ status, meals, supplements }, average7] = await Promise.all([
-    dayBase(db, userId, date),
+): Promise<NutritionDaySummaryDto> {
+  const [day, average7] = await Promise.all([
+    getDay(db, userId, date),
     averages(db, userId, date, today),
   ]);
-  return { ...status, average7, meals, supplements };
+  return { ...day, average7 };
 }
 
 export async function getDayStatus(

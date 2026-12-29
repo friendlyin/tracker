@@ -68,7 +68,7 @@ export function registerNutritionTools(server: McpServer, ctx: McpCtx) {
       "One day's nutrition (default today): totals of kcal, protein, fat, carbs, fiber, iron, calcium, vitamin D, vitamin B12, folate and zinc from meals and supplements; the day type (workout/rest, auto or manual) and its targets; what is left; kcal over target; average7 (the daily average over the 7 days ending that day, without today while it runs); the meals and the supplements taken. A target that is null is switched off. unknownMeals counts the meals without an amount for a nutrient: that total is a minimum.",
     input: z.object({ date: localDateSchema.optional() }),
     readOnly: true,
-    run: ({ date }) => svc.getDay(db, userId, date ?? today(ctx), today(ctx)),
+    run: ({ date }) => svc.getDaySummary(db, userId, date ?? today(ctx), today(ctx)),
   });
 
   tool(server, ctx, "list_day_summaries", {

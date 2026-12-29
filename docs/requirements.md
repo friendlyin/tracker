@@ -1106,12 +1106,12 @@ The habit stats DTO carries each habit's color and icon.
 - **Supplements:** the user keeps a list (name, and what one dose contains of anything tracked;
   vitamin D also takes IU) and takes one with one tap on the nutrition screen, also for a past day.
   Its contents count in the day's totals. Doses keep the contents they were logged with.
-- **Day screen:** totals against targets with a 7-day average (the 7 days ending that day, without
-  today while it runs, over days with a known amount). "≥" marks a total with meals whose amount is
-  unknown. A meal opens to all its amounts.
+- **Day screen:** totals against targets, without averages: those are on the stats screen. "≥" marks a
+  total with meals whose amount is unknown. A meal opens to all its amounts.
 - **Stats:** daily averages of every nutrient against its target.
 - **MCP:** `log_meal` / `update_meal` take the new amounts; `get_day_summary` returns all totals,
-  targets, `unknownMeals`, `average7` and the supplements taken; `set_nutrition_targets` takes
+  targets, `unknownMeals`, `average7` (the 7 days ending that day, without today while it runs, over
+  days with a known amount) and the supplements taken; `set_nutrition_targets` takes
   `workout`, `rest`, `daily` and `enabled`. New: `list_supplements`, `create_supplement`,
   `update_supplement`, `archive_supplement`, `log_supplement` (from the list, or a one-off),
   `delete_supplement_entry`.
@@ -1207,3 +1207,4 @@ The habit stats DTO carries each habit's color and icon.
 | 2026-11-29 | Screen review options (iteration 16): feature colors, focus timeline, week gains/tiles, compact stats, habit matrix, day summary, workouts plan; the original screens stay as the default options. |
 | 2026-12-29 | Every nutrition target can be switched off; new targets start on. Unknown amounts stay blank, and totals that miss some are marked "≥". Supplements are logged in the app with one tap (meals still only through Claude). |
 | 2026-12-29 | Supplements and habits are added and edited on their own screens, saved as they are filled in. The bottom sheet was unstable with the iOS keyboard open. |
+| 2026-12-29 | No 7-day average on the nutrition day screen: it cluttered the screen. Averages are on the stats screen; Claude still gets `average7`. |

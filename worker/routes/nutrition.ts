@@ -24,9 +24,8 @@ export const nutritionRoutes = new Hono<AppEnv>()
     "/nutrition/day",
     zValidator("query", z.object({ date: localDateSchema.optional() })),
     async (c) => {
-      const today = localDate(Date.now(), c.var.tz);
-      const date = c.req.valid("query").date ?? today;
-      return c.json(await svc.getDay(c.var.db, c.var.user.id, date, today));
+      const date = c.req.valid("query").date ?? localDate(Date.now(), c.var.tz);
+      return c.json(await svc.getDay(c.var.db, c.var.user.id, date));
     },
   )
   .put(

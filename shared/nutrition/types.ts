@@ -53,6 +53,10 @@ export interface NutritionDayStatusDto extends DayStatus {
 export interface NutritionDayDto extends NutritionDayStatusDto {
   meals: MealDto[];
   supplements: SupplementEntryDto[];
+}
+
+/** For Claude (MCP): the day with the averages around it. The app shows averages on the stats screen. */
+export interface NutritionDaySummaryDto extends NutritionDayDto {
   /**
    * Daily average per nutrient over the 7 days ending on this day (today itself left out while it
    * runs), counting only days with a known amount; null without any.

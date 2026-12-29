@@ -50,7 +50,7 @@ function macroLine(s: NutritionDayStatusDto, key: "fatG" | "carbsG", name: strin
 
 const toneText = (t?: Tone) => cx(t === "warn" && "text-warn", t === "ok" && "text-ok");
 
-function Cell({ l, avg, big }: { l: Line; avg: number | null; big?: boolean }) {
+function Cell({ l, big }: { l: Line; big?: boolean }) {
   return (
     <div>
       <span
@@ -63,10 +63,7 @@ function Cell({ l, avg, big }: { l: Line; avg: number | null; big?: boolean }) {
         {l.value}
         {l.tone === "ok" && <CheckIcon className="size-6" />}
       </span>
-      <div className="num mt-1 flex justify-between text-[13px] text-ink-2">
-        {l.unit}
-        {avg !== null && <span className="text-ink-3">7-day {fmtInt(avg)}</span>}
-      </div>
+      <div className="mt-1 text-[13px] text-ink-2">{l.unit}</div>
       {l.target !== null && (
         <>
           <ProgressBar
@@ -88,10 +85,10 @@ function Cell({ l, avg, big }: { l: Line; avg: number | null; big?: boolean }) {
 export function Summary({ s }: { s: NutritionDayDto }) {
   return (
     <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-6">
-      <Cell big l={kcalLine(s)} avg={s.average7.kcal} />
-      <Cell big l={proteinLine(s)} avg={s.average7.proteinG} />
-      <Cell l={macroLine(s, "fatG", "fat")} avg={s.average7.fatG} />
-      <Cell l={macroLine(s, "carbsG", "carbs")} avg={s.average7.carbsG} />
+      <Cell big l={kcalLine(s)} />
+      <Cell big l={proteinLine(s)} />
+      <Cell l={macroLine(s, "fatG", "fat")} />
+      <Cell l={macroLine(s, "carbsG", "carbs")} />
     </div>
   );
 }

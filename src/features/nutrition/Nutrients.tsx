@@ -5,7 +5,7 @@ import { fmtAmount } from "../../lib/format";
 import { cx } from "../../ui/cx";
 import { ProgressBar } from "../../ui/ProgressBar";
 
-// Fiber, vitamins and minerals against their targets, with the 7-day average. Only the ones whose
+// Fiber, vitamins and minerals against their targets. Only the ones whose
 // target is on. "≥" marks a total with meals whose amount is unknown. Variant `nutrition.nutrients`:
 // rows with bars, a dense table, or two columns of tiles.
 
@@ -18,7 +18,6 @@ interface Item {
   text: string;
   total: number;
   reached: boolean;
-  avg: string | null;
 }
 
 function items(d: NutritionDayDto): Item[] {
@@ -26,7 +25,6 @@ function items(d: NutritionDayDto): Item[] {
     const target = d.targets[key];
     if (target === null) return [];
     const total = d.totals[key];
-    const avg = d.average7[key];
     const { label, unit } = NUTRIENTS[key];
     return [
       {
@@ -37,7 +35,6 @@ function items(d: NutritionDayDto): Item[] {
         text: total === null ? "–" : `${d.unknownMeals[key] ? "≥ " : ""}${fmtAmount(total)}`,
         total: total ?? 0,
         reached: (total ?? 0) >= target,
-        avg: avg === null ? null : fmtAmount(avg),
       },
     ];
   });
@@ -60,12 +57,7 @@ function Bars({ list }: { list: Item[] }) {
               </span>
             </span>
           </div>
-          <div className="mt-1.5 flex items-center gap-3">
-            <ProgressBar className="flex-1" value={i.total} max={i.target} tone={tone(i)} />
-            <span className="num w-20 text-right text-[12px] leading-none text-ink-3">
-              7-day {i.avg ?? "–"}
-            </span>
-          </div>
+          <ProgressBar className="mt-1.5" value={i.total} max={i.target} tone={tone(i)} />
         </div>
       ))}
     </div>
@@ -80,7 +72,6 @@ function Table({ list }: { list: Item[] }) {
           <th aria-label="Nutrient" />
           <th className="pb-1 text-right font-normal">day</th>
           <th className="pb-1 text-right font-normal">target</th>
-          <th className="pb-1 text-right font-normal">7-day</th>
         </tr>
       </thead>
       <tbody>
@@ -91,7 +82,6 @@ function Table({ list }: { list: Item[] }) {
             </td>
             <td className={cx("text-right font-semibold", i.reached && "text-ok")}>{i.text}</td>
             <td className="w-16 text-right text-ink-2">{fmtAmount(i.target)}</td>
-            <td className="w-16 text-right text-ink-2">{i.avg ?? "–"}</td>
           </tr>
         ))}
       </tbody>
@@ -115,7 +105,6 @@ function Tiles({ list }: { list: Item[] }) {
             </span>
           </div>
           <ProgressBar className="mt-1.5" value={i.total} max={i.target} tone={tone(i)} />
-          <div className="num mt-1.5 text-[12px] text-ink-3">7-day {i.avg ?? "–"}</div>
         </div>
       ))}
     </div>
