@@ -1,7 +1,6 @@
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "./cx";
-import { KeyboardDownIcon } from "./icons";
 import { useKeyboardArea } from "./useKeyboardArea";
 
 const ActionsSlot = createContext<HTMLElement | null>(null);
@@ -48,11 +47,12 @@ export function Sheet({
   }, [height]);
 
   if (!open) return null;
+  // Backdrop and paper reach the bottom of the screen, so nothing shows between sheet and keyboard.
+  const covered = keyboard
+    ? document.documentElement.clientHeight - keyboard.top - keyboard.height
+    : 0;
   return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col justify-end"
-      style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: "auto" } : undefined}
-    >
+    <div className="fixed inset-0 z-50 flex flex-col justify-end">
       <button
         type="button"
         aria-label={keyboard ? "Hide keyboard" : "Close"}
@@ -60,10 +60,12 @@ export function Sheet({
         onClick={keyboard ? hideKeyboard : onClose}
       />
       <div
-        className={cx(
-          "relative flex flex-col rounded-t-md border-t border-line bg-paper",
-          keyboard ? "max-h-[calc(100%-2rem)]" : "max-h-[85dvh]",
-        )}
+        className="relative flex max-h-[85dvh] flex-col rounded-t-md border-t border-line bg-paper"
+        style={
+          keyboard
+            ? { paddingBottom: covered, maxHeight: covered + keyboard.height - 32 }
+            : undefined
+        }
       >
         <div
           ref={scroller}
@@ -72,19 +74,7 @@ export function Sheet({
           <ActionsSlot value={slot}>{children}</ActionsSlot>
         </div>
         <div className={cx("shrink-0 touch-none", !keyboard && "pb-safe")}>
-          <div className="flex items-center gap-2 border-t border-line px-4 py-2 not-has-[button]:hidden">
-            <div ref={setSlot} className="min-w-0 flex-1" />
-            {keyboard && (
-              <button
-                type="button"
-                aria-label="Hide keyboard"
-                onClick={hideKeyboard}
-                className="-mr-2 grid size-11 shrink-0 place-items-center text-ink-2 active:opacity-60"
-              >
-                <KeyboardDownIcon />
-              </button>
-            )}
-          </div>
+          <div ref={setSlot} className="border-t border-line px-4 py-2 empty:border-0 empty:py-1" />
         </div>
       </div>
     </div>

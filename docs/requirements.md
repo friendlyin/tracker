@@ -1123,13 +1123,16 @@ The habit stats DTO carries each habit's color and icon.
 | `nutrition.supplements` | **checklist**, **buttons**, **dock** | A row each with a check; a grid of buttons; a strip above the day pager, in thumb reach. |
 | `nutrition.nutrients` | **bars**, **table**, **tiles** | Rows with bars; a dense table; two columns. |
 | `nutrition.targets` | **list**, **inline** | One line per target that opens its steppers; all steppers on the screen. |
-| `supplements.form` | **picker**, **fields** | Only the nutrients added; every nutrient, blank unless filled in. |
+| `supplements.editor` | **keypad**, **save**, **auto** | Every nutrient on the app's own number pad; a page saved from the header; the same page saved as it is filled in. |
 
 **Implementation notes**
-- Forms in a bottom sheet work with the on-screen keyboard open: it covers the page without resizing
-  it, so `Sheet` fits itself to the visual viewport (`useKeyboardArea`), scrolls inside, and keeps the
-  main action (`SheetActions`) above the keyboard. A tap outside hides the keyboard first and closes
-  the sheet only on the next tap.
+- A form with typed fields gets its own screen, not a bottom sheet. With the on-screen keyboard open,
+  iOS shifts the page under a sheet, which looks jumpy however the sheet is placed. Its main action
+  does not depend on the keyboard being closed.
+- Sheets are for quick picks and steppers. For the few fields they have, `Sheet` keeps its content
+  above the keyboard (`useKeyboardArea`), and a tap outside hides the keyboard before it closes the
+  sheet. The habit form is still a sheet, with `SheetActions`; it moves to a screen once a
+  `supplements.editor` variant is picked.
 - `shared/nutrition/nutrients.ts` defines every nutrient (label, unit, limits). A new one is an entry
   there, its amount in the zod schemas, a default target and two metrics.
 - Taking a supplement is an entry of the `supplement` tracker; the `meal` tracker includes it in the
@@ -1203,3 +1206,4 @@ The habit stats DTO carries each habit's color and icon.
 | 2026-11-29 | Design picks: sync state icon, home Overview icon, stats period on top, habits tile count, habits day pager, score tile number. Habits get a color and an icon; the habits screen groups habits into today / this week / done and hides the rest. |
 | 2026-11-29 | Screen review options (iteration 16): feature colors, focus timeline, week gains/tiles, compact stats, habit matrix, day summary, workouts plan; the original screens stay as the default options. |
 | 2026-12-29 | Every nutrition target can be switched off; new targets start on. Unknown amounts stay blank, and totals that miss some are marked "≥". Supplements are logged in the app with one tap (meals still only through Claude). |
+| 2026-12-29 | Supplements are added and edited on their own screen. The bottom sheet was unstable with the iOS keyboard open; the long form with every nutrient as a text field was dropped. |
