@@ -100,7 +100,9 @@ export function periodValue(
 
 /**
  * The target that applied per bucket (daily, averaged over the bucket), from the metric's linked
- * target metric. Buckets without one take the previous known target, or the first one after.
+ * target metric. Buckets without one take the previous known target, or the first one after. For
+ * metrics that are `unknown` when empty (nutrition), the target is written with the amount: an amount
+ * without a target means the target was switched off, and that ends the line.
  */
 export function targetValues(
   rows: MetricBucketRow[],
@@ -111,9 +113,10 @@ export function targetValues(
   const tdef = def.target ? metricDef(def.target) : undefined;
   if (!tdef) return p.buckets.map(() => null);
   const vals = bucketValues(rows, tdef, p, { today });
+  const amounts = def.empty === "unknown" ? bucketValues(rows, def, p, { today }) : [];
   let last = vals.find((v) => v !== null) ?? null;
-  return vals.map((v) => {
-    if (v !== null) last = v;
+  return vals.map((v, i) => {
+    if (v !== null || (amounts[i] ?? null) !== null) last = v;
     return last;
   });
 }

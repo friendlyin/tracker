@@ -22,6 +22,26 @@ describe("meal tracker", () => {
     ]);
     expect(TRACKERS.meal.metrics([])).toEqual([]);
   });
+
+  const at = { occurredAt: 0, endedAt: null };
+  const pill = {
+    ...at,
+    value: 2,
+    data: { supplementId: null, name: "Pill", nutrients: { ironMg: 7, kcal: 5 } },
+  };
+
+  it("counts supplements in the same metrics", () => {
+    const meal = { ...at, value: 250, data: { name: "Skyr", proteinG: 25, ironMg: 0.5 } };
+    expect(TRACKERS.meal.metrics([meal], [pill])).toEqual([
+      { metric: "nutrition.kcal", value: 260 },
+      { metric: "nutrition.protein_g", value: 25 },
+      { metric: "nutrition.iron_mg", value: 14.5 },
+    ]);
+  });
+
+  it("writes only what the supplements contain, and no calories, on a day without meals", () => {
+    expect(TRACKERS.meal.metrics([], [pill])).toEqual([{ metric: "nutrition.iron_mg", value: 14 }]);
+  });
 });
 
 describe("water tracker", () => {

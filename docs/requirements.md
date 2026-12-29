@@ -30,6 +30,7 @@ a weekly score, WHOOP, mood.
 | 14 | WHOOP | ✅ |
 | 15 | Design picks, habit identity and a clearer habits screen | ✅ |
 | 16 | Screen review: color, focus, week, stats, day, workouts options | ✅ |
+| 17 | Nutrients, supplements and switchable targets | ✅ |
 
 Until iteration 6 everything runs locally (`pnpm dev`, local D1, dev user). The phone can open the dev
 server over the home network for testing (`pnpm dev --host`), but the PWA is installed for real only
@@ -278,7 +279,7 @@ Meals are logged by Claude (MCP), mostly from meal photos. The app has no meal i
 day's budget and the meals.
 
 - **Targets** (settings screen in the app, also via MCP): workout day 2600 kcal, rest day 2200 kcal,
-  protein 180 g on both. Fat and carbs are tracked but have no target.
+  protein 180 g on both. (Fat, carbs and nutrient targets, and switching targets off: iteration 17.)
 - **Day type:** "workout" when a workout is dated that day, otherwise "rest". A manual override (toggle on
   the nutrition screen, or `set_day_type`) wins; "Auto" removes it. It decides which targets apply.
 - **Nutrition screen:**
@@ -1081,11 +1082,55 @@ doesn't, tell things apart by color. Every change is a new variant next to the s
 | `workouts.budget` | **grid**, **plan** | Groups by what today asks (today's sets, later this week, done) like habits; orange only on a group at risk, no outlines. |
 
 Still open from before: `workouts.today`, `workouts.rest`, `stats.progress`, `overview.layout`,
-`habits.list`, `habits.week`, `focus.goal`. Added later: `settings.claude` (iteration 6).
+`habits.list`, `habits.week`, `focus.goal`. Added later: `settings.claude` (iteration 6) and the
+nutrition variants of iteration 17.
 
 Implementation notes: feature and focus-kind colors are tokens in `src/styles.css` (`--f-*`, `--k-*`)
 built from the habit palette. Charts draw in the accent (ink in mono, so the mono look is unchanged).
 The habit stats DTO carries each habit's color and icon.
+
+## Iteration 17: Nutrients, supplements and switchable targets ✅
+
+- **Nutrients:** besides kcal, protein, fat and carbs, meals carry fiber (g), iron, calcium, zinc (mg),
+  vitamin D, vitamin B12 and folate (µg). Decimals are fine; an amount that is not known stays blank,
+  which is not the same as 0.
+- **Targets** (all editable, each with its own switch):
+  - per day type: kcal, protein, fat (65 g), carbs (280 g workout, 230 g rest);
+  - every day: fiber 25 g, iron 18 mg, calcium 1000 mg, vitamin D 15 µg, vitamin B12 2.4 µg, folate
+    400 µg, zinc 8 mg.
+  - All are on by default. Off keeps the value and the tracking, but the target applies nowhere: no
+    bar or "left", and the weekly score leaves out calories or protein. Fiber, vitamins and minerals
+    without a target are hidden from the day screen; stats and meals still show them.
+  - Like before, a change applies from today; past days keep the targets that applied.
+- **Fat and carbs** have no "good" side: no warning over the target, no check on reaching it.
+- **Supplements:** the user keeps a list (name, and what one dose contains of anything tracked;
+  vitamin D also takes IU) and takes one with one tap on the nutrition screen, also for a past day.
+  Its contents count in the day's totals. Doses keep the contents they were logged with.
+- **Day screen:** totals against targets with a 7-day average (the 7 days ending that day, without
+  today while it runs, over days with a known amount). "≥" marks a total with meals whose amount is
+  unknown. A meal opens to all its amounts.
+- **Stats:** daily averages of every nutrient against its target.
+- **MCP:** `log_meal` / `update_meal` take the new amounts; `get_day_summary` returns all totals,
+  targets, `unknownMeals`, `average7` and the supplements taken; `set_nutrition_targets` takes
+  `workout`, `rest`, `daily` and `enabled`. New: `list_supplements`, `create_supplement`,
+  `update_supplement`, `archive_supplement`, `log_supplement` (from the list, or a one-off),
+  `delete_supplement_entry`.
+
+**Variants to pick on the phone:**
+
+| Variant | Options | |
+|---|---|---|
+| `nutrition.supplements` | **checklist**, **buttons**, **dock** | A row each with a check; a grid of buttons; a strip above the day pager, in thumb reach. |
+| `nutrition.nutrients` | **bars**, **table**, **tiles** | Rows with bars; a dense table; two columns. |
+| `nutrition.targets` | **list**, **inline** | One line per target that opens its steppers; all steppers on the screen. |
+| `supplements.form` | **fields**, **picker** | Every nutrient, blank unless filled in; only the ones added. |
+
+**Implementation notes**
+- `shared/nutrition/nutrients.ts` defines every nutrient (label, unit, limits). A new one is an entry
+  there, its amount in the zod schemas, a default target and two metrics.
+- Taking a supplement is an entry of the `supplement` tracker; the `meal` tracker includes it in the
+  day's rollup. A day with only supplements has no kcal row, so it does not score as a day under target.
+- No row in `metric_daily` for an amount nobody knew that day, and none for a target that is off.
 
 ## Backlog
 
@@ -1153,3 +1198,4 @@ The habit stats DTO carries each habit's color and icon.
 | 2026-11-29 | Recovery bands for sleep quality: below 60 % bad, 60–84 % ok, 85 % and up good (instead of WHOOP's 33 / 66 colours). |
 | 2026-11-29 | Design picks: sync state icon, home Overview icon, stats period on top, habits tile count, habits day pager, score tile number. Habits get a color and an icon; the habits screen groups habits into today / this week / done and hides the rest. |
 | 2026-11-29 | Screen review options (iteration 16): feature colors, focus timeline, week gains/tiles, compact stats, habit matrix, day summary, workouts plan; the original screens stay as the default options. |
+| 2026-12-29 | Every nutrition target can be switched off; new targets start on. Unknown amounts stay blank, and totals that miss some are marked "≥". Supplements are logged in the app with one tap (meals still only through Claude). |

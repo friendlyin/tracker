@@ -22,6 +22,7 @@ import { Route as HabitsStatsRouteImport } from './routes/habits/stats'
 import { Route as NutritionIndexRouteImport } from './routes/nutrition/index'
 import { Route as NutritionSettingsRouteImport } from './routes/nutrition/settings'
 import { Route as NutritionStatsRouteImport } from './routes/nutrition/stats'
+import { Route as NutritionSupplementsRouteImport } from './routes/nutrition/supplements'
 import { Route as ScoreIndexRouteImport } from './routes/score/index'
 import { Route as ScoreSettingsRouteImport } from './routes/score/settings'
 import { Route as WaterIndexRouteImport } from './routes/water/index'
@@ -100,6 +101,11 @@ const NutritionSettingsRoute = NutritionSettingsRouteImport.update({
 const NutritionStatsRoute = NutritionStatsRouteImport.update({
   id: '/nutrition/stats',
   path: '/nutrition/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NutritionSupplementsRoute = NutritionSupplementsRouteImport.update({
+  id: '/nutrition/supplements',
+  path: '/nutrition/supplements',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScoreIndexRoute = ScoreIndexRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/habits/stats': typeof HabitsStatsRoute
   '/nutrition/settings': typeof NutritionSettingsRoute
   '/nutrition/stats': typeof NutritionStatsRoute
+  '/nutrition/supplements': typeof NutritionSupplementsRoute
   '/score/settings': typeof ScoreSettingsRoute
   '/water/settings': typeof WaterSettingsRoute
   '/water/stats': typeof WaterStatsRoute
@@ -216,6 +223,7 @@ export interface FileRoutesByTo {
   '/habits/stats': typeof HabitsStatsRoute
   '/nutrition/settings': typeof NutritionSettingsRoute
   '/nutrition/stats': typeof NutritionStatsRoute
+  '/nutrition/supplements': typeof NutritionSupplementsRoute
   '/score/settings': typeof ScoreSettingsRoute
   '/water/settings': typeof WaterSettingsRoute
   '/water/stats': typeof WaterStatsRoute
@@ -246,6 +254,7 @@ export interface FileRoutesById {
   '/habits/stats': typeof HabitsStatsRoute
   '/nutrition/settings': typeof NutritionSettingsRoute
   '/nutrition/stats': typeof NutritionStatsRoute
+  '/nutrition/supplements': typeof NutritionSupplementsRoute
   '/score/settings': typeof ScoreSettingsRoute
   '/water/settings': typeof WaterSettingsRoute
   '/water/stats': typeof WaterStatsRoute
@@ -277,6 +286,7 @@ export interface FileRouteTypes {
     | '/habits/stats'
     | '/nutrition/settings'
     | '/nutrition/stats'
+    | '/nutrition/supplements'
     | '/score/settings'
     | '/water/settings'
     | '/water/stats'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/habits/stats'
     | '/nutrition/settings'
     | '/nutrition/stats'
+    | '/nutrition/supplements'
     | '/score/settings'
     | '/water/settings'
     | '/water/stats'
@@ -335,6 +346,7 @@ export interface FileRouteTypes {
     | '/habits/stats'
     | '/nutrition/settings'
     | '/nutrition/stats'
+    | '/nutrition/supplements'
     | '/score/settings'
     | '/water/settings'
     | '/water/stats'
@@ -365,6 +377,7 @@ export interface RootRouteChildren {
   HabitsStatsRoute: typeof HabitsStatsRoute
   NutritionSettingsRoute: typeof NutritionSettingsRoute
   NutritionStatsRoute: typeof NutritionStatsRoute
+  NutritionSupplementsRoute: typeof NutritionSupplementsRoute
   ScoreSettingsRoute: typeof ScoreSettingsRoute
   WaterSettingsRoute: typeof WaterSettingsRoute
   WaterStatsRoute: typeof WaterStatsRoute
@@ -475,6 +488,13 @@ declare module '@tanstack/react-router' {
       path: '/nutrition/stats'
       fullPath: '/nutrition/stats'
       preLoaderRoute: typeof NutritionStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nutrition/supplements': {
+      id: '/nutrition/supplements'
+      path: '/nutrition/supplements'
+      fullPath: '/nutrition/supplements'
+      preLoaderRoute: typeof NutritionSupplementsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/score/': {
@@ -589,6 +609,7 @@ const rootRouteChildren: RootRouteChildren = {
   HabitsStatsRoute: HabitsStatsRoute,
   NutritionSettingsRoute: NutritionSettingsRoute,
   NutritionStatsRoute: NutritionStatsRoute,
+  NutritionSupplementsRoute: NutritionSupplementsRoute,
   ScoreSettingsRoute: ScoreSettingsRoute,
   WaterSettingsRoute: WaterSettingsRoute,
   WaterStatsRoute: WaterStatsRoute,

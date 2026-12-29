@@ -84,3 +84,10 @@ export const fmtPct = (v: number) =>
 /** A rounded value: whole numbers from 10 up, one decimal below. */
 export const fmtNum = (v: number) =>
   Math.abs(v) >= 10 ? fmtInt(v) : String(Math.round(v * 10) / 10);
+
+const amountFmt = [0, 1, 2].map(
+  (d) => new Intl.NumberFormat(undefined, { maximumFractionDigits: d }),
+) as [Intl.NumberFormat, Intl.NumberFormat, Intl.NumberFormat];
+
+/** A nutrient amount: "1,000", "12.5", "0.25". */
+export const fmtAmount = (n: number) => amountFmt[n >= 100 ? 0 : n >= 1 ? 1 : 2].format(n);

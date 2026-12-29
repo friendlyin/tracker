@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { weekAttainment } from "../../shared/habits/attainment";
 import type { WeekAmounts } from "../../shared/habits/logic";
 import { METRICS } from "../../shared/metrics/registry";
+import { targetsFor } from "../../shared/nutrition/settings";
 import { resolveDayType } from "../../shared/nutrition/summary";
 import { type ScoreDay, type WeekInput, weekScore } from "../../shared/score/model";
 import {
@@ -136,12 +137,15 @@ function weekInput(l: Loaded, u: DayUser, monday: LocalDate, today: LocalDate | 
       l.overrides.get(d) ?? null,
       (l.get(M.workoutsCount.id, d) ?? 0) > 0,
     ).type;
+    const kcal = l.get(M.kcal.id, d);
+    // A day with meals has the targets that applied; one missing there was switched off that day.
+    const now = kcal === null ? targetsFor(nutrition, type) : null;
     days.push({
       date: d,
-      kcal: l.get(M.kcal.id, d),
-      proteinG: l.get(M.kcal.id, d) === null ? null : (l.get(M.protein.id, d) ?? 0),
-      kcalTarget: l.get(M.kcalTarget.id, d) ?? nutrition[type].kcal,
-      proteinTarget: l.get(M.proteinTarget.id, d) ?? nutrition[type].proteinG,
+      kcal,
+      proteinG: kcal === null ? null : (l.get(M.protein.id, d) ?? 0),
+      kcalTarget: l.get(M.kcalTarget.id, d) ?? now?.kcal ?? null,
+      proteinTarget: l.get(M.proteinTarget.id, d) ?? now?.proteinG ?? null,
       waterMl: l.get(M.waterIntake.id, d),
       waterTarget: l.get(M.waterTarget.id, d) ?? water.targetMl,
     });

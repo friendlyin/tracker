@@ -1,10 +1,12 @@
-import type { MealItem } from "./schemas";
+import type { NutrientKey, OptionalKey } from "./nutrients";
+import type { MealItem, SupplementNutrients } from "./schemas";
 import type { DayTargets, DayType, NutritionSettings } from "./settings";
 import type { DayStatus, DayTypeSource } from "./summary";
 
 // Response shapes shared by the API, the PWA and the MCP tools.
 
-export interface MealDto {
+/** Null amounts are unknown. */
+export interface MealDto extends Record<OptionalKey, number | null> {
   id: string;
   name: string;
   /** Unix ms. */
@@ -13,10 +15,31 @@ export interface MealDto {
   tz: string;
   kcal: number;
   proteinG: number;
-  fatG: number | null;
-  carbsG: number | null;
   items: MealItem[];
   note: string | null;
+  source: "app" | "mcp" | "whoop";
+}
+
+/** A supplement in the user's list, with what one dose contains. */
+export interface SupplementDto {
+  id: string;
+  name: string;
+  nutrients: SupplementNutrients;
+}
+
+/** A supplement taken. */
+export interface SupplementEntryDto {
+  id: string;
+  /** Null when it is not from the user's list. */
+  supplementId: string | null;
+  name: string;
+  /** Unix ms. */
+  takenAt: number;
+  localDate: string;
+  /** Doses. */
+  count: number;
+  /** What one dose contained. */
+  nutrients: SupplementNutrients;
   source: "app" | "mcp" | "whoop";
 }
 
@@ -29,15 +52,20 @@ export interface NutritionDayStatusDto extends DayStatus {
 
 export interface NutritionDayDto extends NutritionDayStatusDto {
   meals: MealDto[];
+  supplements: SupplementEntryDto[];
+  /**
+   * Daily average per nutrient over the 7 days ending on this day (today itself left out while it
+   * runs), counting only days with a known amount; null without any.
+   */
+  average7: Record<NutrientKey, number | null>;
 }
 
-/** Daily rollup row for longer periods (from `metric_daily`). Days without meals are left out. */
-export interface NutritionHistoryDayDto {
+/**
+ * Daily rollup row for longer periods (from `metric_daily`). Days with nothing logged are left out;
+ * null: unknown that day (kcal: no meals, only supplements).
+ */
+export interface NutritionHistoryDayDto extends Record<NutrientKey, number | null> {
   date: string;
-  kcal: number;
-  proteinG: number;
-  fatG: number;
-  carbsG: number;
   targets: DayTargets;
 }
 

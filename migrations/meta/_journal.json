@@ -64,6 +64,13 @@
       "when": 1795963146660,
       "tag": "0008_habit_look",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798539022402,
+      "tag": "0009_supplements",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,12 @@
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { METRICS } from "../../shared/metrics/registry";
+import { NUTRIENT_METRICS } from "../../shared/nutrition/metrics";
+import {
+  eachNutrient,
+  NUTRIENT_KEYS,
+  type NutrientKey,
+  type OptionalKey,
+  roundNutrient,
+} from "../../shared/nutrition/nutrients";
 import type {
   DayTypeChoice,
   LogMealInput,
@@ -13,15 +20,16 @@ import {
   type NutritionSettingsPatch,
   nutritionSettingsKey,
   parseNutritionSettings,
+  targetsFor,
 } from "../../shared/nutrition/settings";
-import { dayStatus, resolveDayType, sumMeals } from "../../shared/nutrition/summary";
+import { dayStatus, resolveDayType } from "../../shared/nutrition/summary";
 import type {
   MealDto,
   NutritionDayDto,
   NutritionDayStatusDto,
   NutritionHistoryDayDto,
 } from "../../shared/nutrition/types";
-import { localDate } from "../../shared/time";
+import { addDays, localDate } from "../../shared/time";
 import type { Db } from "../db";
 import { dayType, type EntryRow, entry, metricDaily, workout } from "../db/schema";
 import {
@@ -35,10 +43,19 @@ import {
 } from "./entries";
 import { NotFoundError } from "./errors";
 import { replaceMetrics } from "./metrics";
+import { listSupplementEntries } from "./supplements";
 import { getSetting, putSetting } from "./users";
 
-// Nutrition domain: meals are entries of the `meal` tracker. Targets depend on the day type, which
+// Nutrition domain: meals are entries of the `meal` tracker, supplements (./supplements.ts) of the
+// `supplement` tracker, and both add up to the day's totals. Targets depend on the day type, which
 // follows workouts unless overridden. API routes and MCP tools are thin wrappers over these functions.
+
+const OPTIONAL_KEYS = NUTRIENT_KEYS.filter(
+  (k): k is OptionalKey => k !== "kcal" && k !== "proteinG",
+);
+/** One value per nutrient a meal may not know. */
+const eachOptional = <T>(f: (k: OptionalKey) => T) =>
+  Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, f(k)])) as Record<OptionalKey, T>;
 
 function toMealDto(r: EntryRow): MealDto {
   const d = r.data as MealData;
@@ -50,8 +67,7 @@ function toMealDto(r: EntryRow): MealDto {
     tz: r.tz,
     kcal: r.value ?? 0,
     proteinG: d.proteinG,
-    fatG: d.fatG ?? null,
-    carbsG: d.carbsG ?? null,
+    ...eachOptional((k) => d[k] ?? null),
     items: d.items ?? [],
     note: r.note,
     source: r.source,
@@ -112,11 +128,11 @@ export async function setDayType(db: Db, userId: string, date: string, choice: D
 
 /**
  * Writes the targets that apply to `date` into `metric_daily`, only for days with meals (an untracked
- * day has no target to miss). Called after meal writes, day-type changes, target changes and workout
+ * day has no target to miss) and targets that are on. Called after meal writes, day-type changes, target changes and workout
  * writes (a workout can change the automatic day type).
  */
 export async function recomputeNutritionTargets(db: Db, userId: string, date: string) {
-  const ids = [METRICS.kcalTarget.id, METRICS.proteinTarget.id];
+  const ids = NUTRIENT_KEYS.map((k) => NUTRIENT_METRICS[k].target.id);
   const [meals] = await db
     .select({ n: sql<number>`count(*)` })
     .from(entry)
@@ -126,29 +142,75 @@ export async function recomputeNutritionTargets(db: Db, userId: string, date: st
     getNutritionTargets(db, userId),
     dayTypeOf(db, userId, date),
   ]);
-  const t = settings[type.type];
-  await replaceMetrics(db, userId, date, ids, [
-    { metric: METRICS.kcalTarget.id, value: t.kcal },
-    { metric: METRICS.proteinTarget.id, value: t.proteinG },
-  ]);
+  const targets = targetsFor(settings, type.type);
+  await replaceMetrics(
+    db,
+    userId,
+    date,
+    ids,
+    NUTRIENT_KEYS.flatMap((k) => {
+      const value = targets[k];
+      return value === null ? [] : [{ metric: NUTRIENT_METRICS[k].target.id, value }];
+    }),
+  );
 }
 
 // ---------- day summary ----------
 
-export async function getDay(db: Db, userId: string, date: string): Promise<NutritionDayDto> {
-  const [rows, settings, type] = await Promise.all([
+async function dayBase(db: Db, userId: string, date: string) {
+  const [rows, supplements, settings, type] = await Promise.all([
     listEntries(db, userId, "meal", { from: date, to: date }),
+    listSupplementEntries(db, userId, { from: date, to: date }),
     getNutritionTargets(db, userId),
     dayTypeOf(db, userId, date),
   ]);
   const meals = rows.map(toMealDto);
-  return {
+  const status: NutritionDayStatusDto = {
     date,
     dayType: type.type,
     dayTypeSource: type.source,
-    ...dayStatus(sumMeals(meals), settings[type.type]),
-    meals,
+    ...dayStatus(meals, supplements, targetsFor(settings, type.type)),
   };
+  return { status, meals, supplements };
+}
+
+/** The 7 days ending on `date`; today is left out while it runs. */
+async function averages(db: Db, userId: string, date: string, today: string) {
+  const to = date >= today ? addDays(today, -1) : date;
+  const rows = await db
+    .select({ metric: metricDaily.metric, avg: sql<number>`avg(${metricDaily.value})` })
+    .from(metricDaily)
+    .where(
+      and(
+        eq(metricDaily.userId, userId),
+        inArray(
+          metricDaily.metric,
+          NUTRIENT_KEYS.map((k) => NUTRIENT_METRICS[k].amount.id),
+        ),
+        gte(metricDaily.localDate, addDays(to, -6)),
+        lte(metricDaily.localDate, to),
+      ),
+    )
+    .groupBy(metricDaily.metric);
+  const avg = new Map(rows.map((r) => [r.metric, r.avg]));
+  return eachNutrient((k) => {
+    const v = avg.get(NUTRIENT_METRICS[k].amount.id);
+    return v === undefined ? null : roundNutrient(k, v);
+  });
+}
+
+/** `today`: the user's local date. */
+export async function getDay(
+  db: Db,
+  userId: string,
+  date: string,
+  today: string,
+): Promise<NutritionDayDto> {
+  const [{ status, meals, supplements }, average7] = await Promise.all([
+    dayBase(db, userId, date),
+    averages(db, userId, date, today),
+  ]);
+  return { ...status, average7, meals, supplements };
 }
 
 export async function getDayStatus(
@@ -156,11 +218,10 @@ export async function getDayStatus(
   userId: string,
   date: string,
 ): Promise<NutritionDayStatusDto> {
-  const { meals: _, ...status } = await getDay(db, userId, date);
-  return status;
+  return (await dayBase(db, userId, date)).status;
 }
 
-/** Daily totals and targets for [from, to] from the rollups; days without meals are left out. */
+/** Daily totals and targets for [from, to] from the rollups; days with nothing logged are left out. */
 export async function listNutritionHistory(
   db: Db,
   userId: string,
@@ -168,21 +229,18 @@ export async function listNutritionHistory(
   to: string,
 ): Promise<NutritionHistoryDayDto[]> {
   checkRange(from, to);
-  const ids = [
-    METRICS.kcal.id,
-    METRICS.protein.id,
-    METRICS.fat.id,
-    METRICS.carbs.id,
-    METRICS.kcalTarget.id,
-    METRICS.proteinTarget.id,
-  ];
+  const columns = new Map<string, { key: NutrientKey; target: boolean }>();
+  for (const key of NUTRIENT_KEYS) {
+    columns.set(NUTRIENT_METRICS[key].amount.id, { key, target: false });
+    columns.set(NUTRIENT_METRICS[key].target.id, { key, target: true });
+  }
   const rows = await db
     .select({ date: metricDaily.localDate, metric: metricDaily.metric, value: metricDaily.value })
     .from(metricDaily)
     .where(
       and(
         eq(metricDaily.userId, userId),
-        inArray(metricDaily.metric, ids),
+        inArray(metricDaily.metric, [...columns.keys()]),
         gte(metricDaily.localDate, from),
         lte(metricDaily.localDate, to),
       ),
@@ -190,24 +248,15 @@ export async function listNutritionHistory(
     .orderBy(asc(metricDaily.localDate));
   const days = new Map<string, NutritionHistoryDayDto>();
   for (const r of rows) {
+    const c = columns.get(r.metric);
+    if (!c) continue;
     let d = days.get(r.date);
     if (!d) {
-      d = {
-        date: r.date,
-        kcal: 0,
-        proteinG: 0,
-        fatG: 0,
-        carbsG: 0,
-        targets: { kcal: 0, proteinG: 0 },
-      };
+      d = { date: r.date, ...eachNutrient(() => null), targets: eachNutrient(() => null) };
       days.set(r.date, d);
     }
-    if (r.metric === METRICS.kcal.id) d.kcal = r.value;
-    else if (r.metric === METRICS.protein.id) d.proteinG = r.value;
-    else if (r.metric === METRICS.fat.id) d.fatG = r.value;
-    else if (r.metric === METRICS.carbs.id) d.carbsG = r.value;
-    else if (r.metric === METRICS.kcalTarget.id) d.targets.kcal = r.value;
-    else if (r.metric === METRICS.proteinTarget.id) d.targets.proteinG = r.value;
+    if (c.target) d.targets[c.key] = r.value;
+    else d[c.key] = r.value;
   }
   return [...days.values()];
 }
@@ -229,8 +278,7 @@ export async function logMeal(
     data: {
       name: input.name,
       proteinG: input.proteinG,
-      fatG: input.fatG,
-      carbsG: input.carbsG,
+      ...eachOptional((k) => input[k]),
       items: input.items,
     },
     source,
@@ -254,8 +302,7 @@ export async function updateMeal(
   const data: MealData = {
     name: patch.name ?? d.name,
     proteinG: patch.proteinG ?? d.proteinG,
-    fatG: pick(patch.fatG, d.fatG),
-    carbsG: pick(patch.carbsG, d.carbsG),
+    ...eachOptional((k) => pick(patch[k], d[k])),
     items: pick(patch.items, d.items),
   };
   const row = await updateEntry(db, userId, tz, "meal", id, {

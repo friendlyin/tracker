@@ -80,6 +80,16 @@ describe("series", () => {
     expect(onTarget(METRICS.waterIntake, values, targets)).toEqual({ hit: 1, of: 4 });
   });
 
+  it("ends a logged metric's target where it was switched off", () => {
+    const rows = [
+      row("nutrition.iron_mg", "2026-11-16", 9),
+      row("nutrition.iron_target", "2026-11-16", 18),
+      row("nutrition.iron_mg", "2026-11-18", 9),
+    ];
+    const targets = targetValues(rows, METRICS.iron, week, today);
+    expect(targets).toEqual([18, 18, null, null, null, null, null]);
+  });
+
   it("treats a target as a budget unless more is better", () => {
     const rows = [
       row("nutrition.kcal", "2026-11-16", 2500),

@@ -3,8 +3,15 @@ import { goalProgress } from "../focus/goal";
 import { type FocusData, focusDataSchema, type SleepData, sleepDataSchema } from "../focus/schemas";
 import { type HabitData, habitDataSchema } from "../habits/schemas";
 import { METRICS } from "../metrics/registry";
-import { type MealData, mealDataSchema } from "../nutrition/schemas";
-import { sumMeals } from "../nutrition/summary";
+import { NUTRIENT_METRICS } from "../nutrition/metrics";
+import { NUTRIENT_KEYS } from "../nutrition/nutrients";
+import {
+  type MealData,
+  mealDataSchema,
+  type SupplementData,
+  supplementDataSchema,
+} from "../nutrition/schemas";
+import { dayTotals } from "../nutrition/summary";
 import { type WaterData, waterDataSchema } from "../water/schemas";
 
 // Tracking engine: every "thing the user logs" is an entry of a tracker. Trackers are defined in code
@@ -34,26 +41,51 @@ export interface TrackerDef<D> {
   data: z.ZodType<D>;
   /** Metric ids this tracker writes; they are replaced when a day is recomputed. */
   metricIds: readonly string[];
-  /** One local day's entries → rollup rows. No entries → no rows. */
-  metrics(entries: readonly TrackedEntry<D>[]): MetricRow[];
+  /** Another tracker whose entries count in this one's metrics (supplements in a day's nutrition). */
+  includes?: string;
+  /** The tracker that includes this one: it is recomputed in this one's place. */
+  rolledUpBy?: string;
+  /** One local day's entries (and those of `includes`) → rollup rows. No entries → no rows. */
+  metrics(
+    entries: readonly TrackedEntry<D>[],
+    included?: readonly TrackedEntry<unknown>[],
+  ): MetricRow[];
 }
 
+/** A day's nutrition: meals, plus what the supplements taken contain. */
 const meal: TrackerDef<MealData> = {
   key: "meal",
   kind: "quantity",
   unit: "kcal",
   data: mealDataSchema,
-  metricIds: [METRICS.kcal.id, METRICS.protein.id, METRICS.fat.id, METRICS.carbs.id],
-  metrics(entries) {
-    if (entries.length === 0) return [];
-    const t = sumMeals(entries.map((e) => ({ kcal: e.value ?? 0, ...e.data })));
-    return [
-      { metric: METRICS.kcal.id, value: t.kcal },
-      { metric: METRICS.protein.id, value: t.proteinG },
-      { metric: METRICS.fat.id, value: t.fatG },
-      { metric: METRICS.carbs.id, value: t.carbsG },
-    ];
+  metricIds: NUTRIENT_KEYS.map((k) => NUTRIENT_METRICS[k].amount.id),
+  includes: "supplement",
+  metrics(entries, included = []) {
+    const doses = included as readonly TrackedEntry<SupplementData>[];
+    const totals = dayTotals(
+      entries.map((e) => ({ kcal: e.value ?? 0, ...e.data })),
+      doses.map((e) => ({ nutrients: e.data.nutrients, count: e.value ?? 1 })),
+    );
+    return NUTRIENT_KEYS.flatMap((k) => {
+      const value = totals[k];
+      // Without meals the day's eating is unknown, not 0: only what the supplements contain counts,
+      // and calories stay out (they would read as a day well under target).
+      const logged =
+        entries.length > 0 || (k !== "kcal" && doses.some((e) => e.data.nutrients[k] != null));
+      return value === null || !logged ? [] : [{ metric: NUTRIENT_METRICS[k].amount.id, value }];
+    });
   },
+};
+
+/** Supplements taken; `value` is the number of doses. Their contents are part of the meal rollup. */
+const supplement: TrackerDef<SupplementData> = {
+  key: "supplement",
+  kind: "quantity",
+  unit: "count",
+  data: supplementDataSchema,
+  metricIds: [],
+  rolledUpBy: "meal",
+  metrics: () => [],
 };
 
 const water: TrackerDef<WaterData> = {
@@ -175,7 +207,7 @@ const habit: TrackerDef<HabitData> = {
   metrics: (entries) => byHabit(entries, METRICS.habitAmount.id, (e) => e.value ?? 0),
 };
 
-export const TRACKERS = { meal, water, focus, sleep, habit } as const;
+export const TRACKERS = { meal, supplement, water, focus, sleep, habit } as const;
 
 export type TrackerKey = keyof typeof TRACKERS;
 export type TrackerData<K extends TrackerKey> =

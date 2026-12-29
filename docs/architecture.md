@@ -302,11 +302,14 @@ The three shared engines (tracking, level, metrics) are described in
   - weekly volume is computed in SQL from sets (cheap at this size); `metric_daily` holds
     `workouts.count`, `workouts.working_sets` per group, `exercise.top_set_kg` and `exercise.e1rm_kg`
     per exercise for the stats engine
-- **Nutrition**: meals are `meal` entries (kcal in `value`; name, protein/fat/carbs and items in `data`).
+- **Nutrition**: meals are `meal` entries (kcal in `value`; name, the other amounts and items in `data`).
+  Supplements: the user's list in `supplement` (what one dose contains, JSON); doses taken are
+  `supplement` entries (doses in `value`, a copy of the contents in `data`), rolled up with the meals.
   `day_type` holds manual overrides only (local_date → workout/rest); other days follow workouts.
-  Targets per day type live in `user_setting` key `nutrition`. `metric_daily` holds `nutrition.kcal`,
-  `nutrition.protein_g`, `nutrition.fat_g`, `nutrition.carbs_g` and the targets that applied
-  (`nutrition.kcal_target`, `nutrition.protein_target`).
+  Targets (per day type or daily) and their switches live in `user_setting` key `nutrition`.
+  `metric_daily` holds an amount and the target that applied per nutrient (`nutrition.iron_mg`,
+  `nutrition.iron_target`, …; `shared/nutrition/metrics.ts`), without rows for unknown amounts and
+  targets that are off.
 - **Water**: drinks are `water` entries (ml in `value`). Settings in `user_setting` key `water`; the
   day schedule comes from `user`. `metric_daily` holds `water.intake_ml`, `water.target_ml` (days with
   water) and `water.at_cap_min`. The last one is written lazily for closed days; the last finalised

@@ -15,8 +15,9 @@ export interface ScoreDay {
   /** Null: nothing logged that day. */
   kcal: number | null;
   proteinG: number | null;
-  kcalTarget: number;
-  proteinTarget: number;
+  /** Null: the target was switched off, so the day has nothing to score. */
+  kcalTarget: number | null;
+  proteinTarget: number | null;
   waterMl: number | null;
   waterTarget: number;
 }
@@ -97,14 +98,23 @@ export function weekBlocks(w: WeekInput, s: ScoreSettings): BlockResult[] {
     kcal: {
       ...dayBlock(
         w,
-        (d) => (d.kcal === null ? missing(w, d, s) : kcalDay(d.kcal, d.kcalTarget, s)),
+        (d) =>
+          d.kcalTarget === null
+            ? null
+            : d.kcal === null
+              ? missing(w, d, s)
+              : kcalDay(d.kcal, d.kcalTarget, s),
         false,
       ),
       unit: "days",
     },
     protein: {
       ...dayBlock(w, (d) =>
-        d.proteinG === null ? missing(w, d, s) : higherDay(d.proteinG, d.proteinTarget, s.floor),
+        d.proteinTarget === null
+          ? null
+          : d.proteinG === null
+            ? missing(w, d, s)
+            : higherDay(d.proteinG, d.proteinTarget, s.floor),
       ),
       unit: "days",
     },

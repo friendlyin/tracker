@@ -71,6 +71,15 @@ describe("week score", () => {
     expect(protein(parseScoreSettings({ unloggedZero: false }))).toBeNull();
   });
 
+  it("leaves out days whose target was switched off, and the block when all were", () => {
+    const off = day("2026-11-16", { kcal: 4000, kcalTarget: null, proteinTarget: null });
+    const block = (days: WeekInput["days"], key: string) =>
+      weekScore(week({ days, today: null }), s).blocks.find((b) => b.key === key);
+    expect(block([off, day("2026-11-17")], "kcal")).toMatchObject({ score: 1, target: 1 });
+    expect(block([off], "kcal")?.score).toBeNull();
+    expect(block([{ ...off, kcal: null, proteinG: null }], "protein")?.score).toBeNull();
+  });
+
   it("never lowers the score with an unfinished today", () => {
     const w = week({ days: [day("2026-11-16"), day("2026-11-17", { proteinG: 50 })] });
     expect(weekScore(w, s).blocks.find((b) => b.key === "protein")?.score).toBe(1);

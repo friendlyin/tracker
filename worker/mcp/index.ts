@@ -17,8 +17,9 @@ import { registerWorkoutTools } from "./tools/workouts";
 import type { McpCtx } from "./util";
 
 const INSTRUCTIONS = `Tracker is the user's personal health tracker: workouts, nutrition, water, focus energy and habits.
-- Meals: estimate kcal, protein, fat and carbs from the user's description or photo and call log_meal. Never send or store photos; only the numbers go to the app. After logging, tell the user what is left for the day (kcal and protein) from the returned day summary.
-- Targets depend on the day type (workout or rest). A day with a workout is a workout day unless the user overrides it with set_day_type.
+- Meals: estimate kcal, protein, fat, carbs, fiber, iron, calcium, vitamin D, vitamin B12, folate and zinc from the user's description or photo and call log_meal; leave out amounts you can't estimate. Never send or store photos; only the numbers go to the app. After logging, tell the user what is left for the day (kcal and protein, and anything else that stands out) from the returned day summary.
+- Supplements: log_supplement when the user says they took one (list_supplements has the ones they keep); its nutrients count in the day's totals. create_supplement adds one to their list.
+- Targets: kcal, protein, fat and carbs depend on the day type (workout or rest), the others are the same every day, and each can be switched off (null: don't comment on it). A day with a workout is a workout day unless the user overrides it with set_day_type.
 - Times are local ISO 8601 with offset. "Today" is the user's local date.
 - Water: log_water when the user says they drank something (ml). Pending water builds up while awake (slower at night) up to a cap and drinking pays it off; get_water_state tells what is due now.
 - Focus energy (0–100) drains while awake, faster during deep and moderate focus and fastest on calls and meetings; unfocus breaks restore it, deep relaxation (NSDR) faster and a power nap fastest. Sleep quality sets the day's start and ceiling. Log sessions the user mentions (log_focus_session, log_unfocus) or run timers (start_focus / stop_focus); get_focus_state tells whether a break is due and how the weekly deep focus goal stands (deep sessions of 15+ min; the first 15 min are preparation).
@@ -48,7 +49,7 @@ export async function handleMcp(
   };
 
   const server = new McpServer(
-    { name: "tracker", version: "0.9.0" },
+    { name: "tracker", version: "0.10.0" },
     // Ajv (the SDK default) compiles schemas with `new Function`, which Workers don't allow.
     { instructions: INSTRUCTIONS, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() },
   );

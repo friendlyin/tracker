@@ -119,18 +119,32 @@ export async function replaceMetrics(
   ]);
 }
 
-/** Rebuilds a tracker's rows of `metric_daily` for one local date. Called after every entry write. */
+/**
+ * Rebuilds a tracker's rows of `metric_daily` for one local date. Called after every entry write. A
+ * tracker rolled up by another one (supplements by meals) recomputes that one.
+ */
 export async function recomputeTrackerDay(
   db: Db,
   userId: string,
   key: TrackerKey,
   localDate: string,
 ) {
-  const def: TrackerDef<unknown> = TRACKERS[key];
+  const own: TrackerDef<unknown> = TRACKERS[key];
+  const def: TrackerDef<unknown> = TRACKERS[(own.rolledUpBy ?? key) as TrackerKey];
+  const keys = def.includes ? [def.key, def.includes] : [def.key];
   const rows = await db
     .select()
     .from(entry)
-    .where(and(eq(entry.userId, userId), eq(entry.tracker, key), eq(entry.localDate, localDate)));
+    .where(
+      and(eq(entry.userId, userId), inArray(entry.tracker, keys), eq(entry.localDate, localDate)),
+    );
   // `data` was validated on write.
-  await replaceMetrics(db, userId, localDate, def.metricIds, def.metrics(rows));
+  const of = (k: string | undefined) => rows.filter((r) => r.tracker === k);
+  await replaceMetrics(
+    db,
+    userId,
+    localDate,
+    def.metricIds,
+    def.metrics(of(def.key), of(def.includes)),
+  );
 }

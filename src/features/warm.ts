@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { focusDayQuery } from "./focus/api";
-import { nutritionDayQuery, todayLocal } from "./nutrition/api";
+import { nutritionDayQuery, supplementsQuery, todayLocal } from "./nutrition/api";
 import { homeQuery, meQuery } from "./profile";
 import { waterDayQuery } from "./water/api";
 import { exercisesQuery, overviewQuery } from "./workouts/api";
@@ -18,4 +18,5 @@ export function warmCache(qc: QueryClient) {
   void qc.prefetchQuery(waterDayQuery);
   void qc.prefetchQuery(focusDayQuery);
   void qc.prefetchQuery(nutritionDayQuery(todayLocal()));
+  void qc.prefetchQuery(supplementsQuery);
 }

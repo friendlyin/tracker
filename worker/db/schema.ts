@@ -184,6 +184,21 @@ export const habit = sqliteTable(
   (t) => [index("habit_user_idx").on(t.userId)],
 );
 
+/** Supplements the user takes, for one-tap logging. Taking one is an entry of the `supplement` tracker. */
+export const supplement = sqliteTable(
+  "supplement",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    /** What one dose contains, per nutrient (`supplementNutrientsSchema`). */
+    nutrients: text("nutrients", { mode: "json" }).notNull(),
+    archivedAt: integer("archived_at"),
+    ...timestamps,
+  },
+  (t) => [index("supplement_user_idx").on(t.userId)],
+);
+
 /** Web Push subscriptions, one per device that enabled notifications. */
 export const pushSubscription = sqliteTable(
   "push_subscription",
@@ -223,6 +238,7 @@ export const dayType = sqliteTable(
 export type User = typeof user.$inferSelect;
 export type EntryRow = typeof entry.$inferSelect;
 export type HabitRow = typeof habit.$inferSelect;
+export type SupplementRow = typeof supplement.$inferSelect;
 
 /**
  * A user's WHOOP connection. Tokens are encrypted with WHOOP_TOKEN_KEY (AES-GCM). WHOOP refresh

@@ -55,7 +55,9 @@ function NutritionTile({ s }: { s: NutritionDayStatusDto }) {
             {l.tone === "ok" && <CheckIcon className="size-4 text-ok" />}
             {l.tone === "warn" && <span className="text-[12px] text-warn">over</span>}
           </div>
-          <ProgressBar className="mt-1.5" value={l.consumed} max={l.target} tone={l.tone} />
+          {l.target !== null && (
+            <ProgressBar className="mt-1.5" value={l.consumed} max={l.target} tone={l.tone} />
+          )}
         </div>
       ))}
     </div>

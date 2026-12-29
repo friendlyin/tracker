@@ -7,7 +7,7 @@ export interface MetricDef {
   id: string;
   /** Short name, for Claude and for the few places the UI needs one. */
   label: string;
-  unit: "count" | "sets" | "kg" | "reps" | "ml" | "kcal" | "g" | "min" | "points";
+  unit: "count" | "sets" | "kg" | "reps" | "ml" | "kcal" | "g" | "mg" | "µg" | "min" | "points";
   /** How daily values combine into weeks/months. */
   aggregation: Aggregation;
   better: "higher" | "lower" | "none";
@@ -92,6 +92,7 @@ export const METRICS = {
     aggregation: "sum",
     better: "none",
     empty: "unknown",
+    target: "nutrition.fat_target",
   },
   carbs: {
     id: "nutrition.carbs_g",
@@ -100,8 +101,76 @@ export const METRICS = {
     aggregation: "sum",
     better: "none",
     empty: "unknown",
+    target: "nutrition.carbs_target",
   },
-  /** The targets that applied that day (they depend on the day type and can change over time). */
+  /** Fiber, vitamins and minerals from meals and supplements; no row when no amount is known. */
+  fiber: {
+    id: "nutrition.fiber_g",
+    label: "Fiber",
+    unit: "g",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.fiber_target",
+  },
+  iron: {
+    id: "nutrition.iron_mg",
+    label: "Iron",
+    unit: "mg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.iron_target",
+  },
+  calcium: {
+    id: "nutrition.calcium_mg",
+    label: "Calcium",
+    unit: "mg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.calcium_target",
+  },
+  vitaminD: {
+    id: "nutrition.vitamin_d_ug",
+    label: "Vitamin D",
+    unit: "µg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.vitamin_d_target",
+  },
+  vitaminB12: {
+    id: "nutrition.vitamin_b12_ug",
+    label: "Vitamin B12",
+    unit: "µg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.vitamin_b12_target",
+  },
+  folate: {
+    id: "nutrition.folate_ug",
+    label: "Folate",
+    unit: "µg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.folate_target",
+  },
+  zinc: {
+    id: "nutrition.zinc_mg",
+    label: "Zinc",
+    unit: "mg",
+    aggregation: "sum",
+    better: "higher",
+    empty: "unknown",
+    target: "nutrition.zinc_target",
+  },
+  /**
+   * The targets that applied that day (they depend on the day type, change over
+   * time and can be switched off: no row then).
+   */
   kcalTarget: {
     id: "nutrition.kcal_target",
     label: "Calorie target",
@@ -114,6 +183,78 @@ export const METRICS = {
     id: "nutrition.protein_target",
     label: "Protein target",
     unit: "g",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  fatTarget: {
+    id: "nutrition.fat_target",
+    label: "Fat target",
+    unit: "g",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  carbsTarget: {
+    id: "nutrition.carbs_target",
+    label: "Carbs target",
+    unit: "g",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  fiberTarget: {
+    id: "nutrition.fiber_target",
+    label: "Fiber target",
+    unit: "g",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  ironTarget: {
+    id: "nutrition.iron_target",
+    label: "Iron target",
+    unit: "mg",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  calciumTarget: {
+    id: "nutrition.calcium_target",
+    label: "Calcium target",
+    unit: "mg",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  vitaminDTarget: {
+    id: "nutrition.vitamin_d_target",
+    label: "Vitamin D target",
+    unit: "µg",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  vitaminB12Target: {
+    id: "nutrition.vitamin_b12_target",
+    label: "Vitamin B12 target",
+    unit: "µg",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  folateTarget: {
+    id: "nutrition.folate_target",
+    label: "Folate target",
+    unit: "µg",
+    aggregation: "avg",
+    better: "none",
+    empty: "unknown",
+  },
+  zincTarget: {
+    id: "nutrition.zinc_target",
+    label: "Zinc target",
+    unit: "mg",
     aggregation: "avg",
     better: "none",
     empty: "unknown",

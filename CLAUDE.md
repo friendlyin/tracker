@@ -53,6 +53,8 @@ Code map:
   names the user; `/authorize` (behind Access) is the consent page.
 - `worker/services/entries.ts` + `shared/tracking/trackers.ts`: the tracking engine (entries of
   trackers defined in code, rolled up into `metric_daily`).
+- `shared/nutrition/nutrients.ts`: every nutrient tracked in meals, supplements and targets;
+  `worker/services/supplements.ts`: the supplements list and doses taken.
 - `shared/level/engine.ts` + `shared/schedule.ts`: the level engine (a level drifting per phase of the
   day, moved by entries and sessions). Water (`shared/water/model.ts`) and focus energy
   (`shared/focus/model.ts`) are its configurations; `worker/services/levels.ts` finalises their
