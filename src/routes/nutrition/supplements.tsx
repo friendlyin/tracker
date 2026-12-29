@@ -10,12 +10,12 @@ import { useEditSupplements, useSupplements } from "../../features/nutrition/api
 import { Button } from "../../ui/Button";
 import { ChevronIcon, CloseIcon, PlusIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
-import { Sheet } from "../../ui/Sheet";
+import { Sheet, SheetActions } from "../../ui/Sheet";
 
 export const Route = createFileRoute("/nutrition/supplements")({ component: SupplementsScreen });
 
-// The user's supplements and what one dose contains. Variant `supplements.form`: `fields` (every
-// nutrient, blank unless filled in) or `picker` (only the ones added).
+// The user's supplements and what one dose contains. Variant `supplements.form`: `picker`
+// (only the nutrients added) or `fields` (every nutrient, blank unless filled in).
 
 interface FormProps {
   value: Amounts;
@@ -85,7 +85,7 @@ function EditSheet({ supplement, onClose }: { supplement?: SupplementDto; onClos
   const edit = useEditSupplements();
   const [name, setName] = useState(supplement?.name ?? "");
   const [amounts, setAmounts] = useState<Amounts>(supplement?.nutrients ?? {});
-  const Form = useVariant("supplements.form", { fields: Fields, picker: Picker });
+  const Form = useVariant("supplements.form", { picker: Picker, fields: Fields });
 
   const save = () => {
     const nutrients = Object.fromEntries(
@@ -98,7 +98,7 @@ function EditSheet({ supplement, onClose }: { supplement?: SupplementDto; onClos
   };
 
   return (
-    <div className="pb-2">
+    <div className="pb-4">
       <input
         aria-label="Name"
         className="h-12 w-full border-b border-line bg-transparent text-[20px] font-semibold outline-none"
@@ -109,13 +109,15 @@ function EditSheet({ supplement, onClose }: { supplement?: SupplementDto; onClos
       />
       <div className="mt-5 text-[13px] font-medium text-ink-3">One dose</div>
       <Form value={amounts} set={(k, v) => setAmounts((a) => ({ ...a, [k]: v }))} />
-      <Button className="mt-6" disabled={name.trim() === ""} onClick={save}>
-        {supplement ? "Save" : "Add"}
-      </Button>
+      <SheetActions>
+        <Button disabled={name.trim() === ""} onClick={save}>
+          {supplement ? "Save" : "Add"}
+        </Button>
+      </SheetActions>
       {supplement && (
         <Button
           variant="danger"
-          className="mt-2"
+          className="mt-6"
           onClick={() => {
             edit.remove(supplement.id);
             onClose();

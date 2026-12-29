@@ -27,7 +27,7 @@ import { cx } from "../../ui/cx";
 import { CheckIcon, ChevronIcon, PlusIcon } from "../../ui/icons";
 import { Screen } from "../../ui/Screen";
 import { Segmented } from "../../ui/Segmented";
-import { Sheet } from "../../ui/Sheet";
+import { Sheet, SheetActions } from "../../ui/Sheet";
 import { Stepper } from "../../ui/Stepper";
 
 export const Route = createFileRoute("/habits/settings")({ component: HabitSettings });
@@ -234,7 +234,7 @@ function EditSheet({
   const invalid = fields.name === "" || habitProblem(fields) !== null;
 
   return (
-    <div className="pb-2">
+    <div className="pb-4">
       <input
         aria-label="Name"
         className="h-12 w-full border-b border-line bg-transparent text-[20px] font-semibold outline-none"
@@ -368,21 +368,22 @@ function EditSheet({
           <IconPicker f={f} onChange={(icon) => set({ icon })} />
         </div>
       </div>
-      <Button
-        className="mt-6"
-        disabled={invalid}
-        onClick={() => {
-          if (habit) update(habit.id, fields);
-          else create(fields);
-          onClose();
-        }}
-      >
-        {habit ? "Save" : "Add"}
-      </Button>
+      <SheetActions>
+        <Button
+          disabled={invalid}
+          onClick={() => {
+            if (habit) update(habit.id, fields);
+            else create(fields);
+            onClose();
+          }}
+        >
+          {habit ? "Save" : "Add"}
+        </Button>
+      </SheetActions>
       {habit && (
         <Button
           variant="danger"
-          className="mt-2"
+          className="mt-6"
           onClick={() => {
             archive(habit.id);
             onClose();

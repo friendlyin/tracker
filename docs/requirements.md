@@ -1123,9 +1123,13 @@ The habit stats DTO carries each habit's color and icon.
 | `nutrition.supplements` | **checklist**, **buttons**, **dock** | A row each with a check; a grid of buttons; a strip above the day pager, in thumb reach. |
 | `nutrition.nutrients` | **bars**, **table**, **tiles** | Rows with bars; a dense table; two columns. |
 | `nutrition.targets` | **list**, **inline** | One line per target that opens its steppers; all steppers on the screen. |
-| `supplements.form` | **fields**, **picker** | Every nutrient, blank unless filled in; only the ones added. |
+| `supplements.form` | **picker**, **fields** | Only the nutrients added; every nutrient, blank unless filled in. |
 
 **Implementation notes**
+- Forms in a bottom sheet work with the on-screen keyboard open: it covers the page without resizing
+  it, so `Sheet` fits itself to the visual viewport (`useKeyboardArea`), scrolls inside, and keeps the
+  main action (`SheetActions`) above the keyboard. A tap outside hides the keyboard first and closes
+  the sheet only on the next tap.
 - `shared/nutrition/nutrients.ts` defines every nutrient (label, unit, limits). A new one is an entry
   there, its amount in the zod schemas, a default target and two metrics.
 - Taking a supplement is an entry of the `supplement` tracker; the `meal` tracker includes it in the

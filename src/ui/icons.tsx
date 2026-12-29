@@ -94,3 +94,8 @@ export const RefreshIcon = (p: P) => (
     <path d="M18 3.5v4h-4M6 20.5v-4h4" />
   </Svg>
 );
+export const KeyboardDownIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 4h18v11H3zM7 8h.01M12 8h.01M17 8h.01M8 11.5h8M9 18.5l3 3 3-3" />
+  </Svg>
+);
