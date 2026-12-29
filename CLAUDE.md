@@ -47,7 +47,8 @@ Code map:
 - `worker/services/*`: domain logic as `(db, userId, input)` functions. API routes (`worker/routes/`) and
   MCP tools (`worker/mcp/tools/`, served at `/mcp`) are thin wrappers over them.
 - `src/lib/api.ts` + `src/lib/outbox.ts`: reads (`api`) and writes (`queueWrite`, through the offline
-  outbox); `src/ui/SyncState.tsx` shows unsynced writes. `src/lib/pwa.ts`: service worker and app
+  outbox); `src/ui/SyncState.tsx` shows unsynced writes; `src/lib/useAutosave.ts`: forms without a save
+  button. `src/lib/pwa.ts`: service worker and app
   updates.
 - `worker/oauth.ts` + `worker/consent.ts`: OAuth for MCP clients. `/mcp` needs a token whose grant
   names the user; `/authorize` (behind Access) is the consent page.

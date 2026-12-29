@@ -108,7 +108,7 @@ export function useEditSupplements() {
   });
   type Fields = { name: string; nutrients: SupplementNutrients };
   return {
-    create(f: Fields, id = uuidv7()) {
+    create(f: Fields, id: string) {
       const s = { id, ...f };
       write.mutate({ method: "POST", path: "/supplements", body: s, patch: (l) => [...l, s] });
     },

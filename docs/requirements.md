@@ -754,7 +754,7 @@ every user gets once is a daily 10-minute meditation, counted as moderate focus.
   - done habits sink and dim; habits not due today come last and can still be logged;
   - tapping a row shows today's entries, which can be deleted;
   - a running habit timer shows in the footer.
-- Settings (`/habits/settings`): add, edit (name, kind, target, unit, focus, days), remove, reorder.
+- Settings (`/habits/settings`; the form is its own screen since iteration 17): add, edit (name, kind, target, unit, focus, days), remove, reorder.
 - Home tile: habits left today.
   - Design variant chosen (2026-11-29): `habits.tile` **count** (the number with a bar).
 
@@ -1123,16 +1123,16 @@ The habit stats DTO carries each habit's color and icon.
 | `nutrition.supplements` | **checklist**, **buttons**, **dock** | A row each with a check; a grid of buttons; a strip above the day pager, in thumb reach. |
 | `nutrition.nutrients` | **bars**, **table**, **tiles** | Rows with bars; a dense table; two columns. |
 | `nutrition.targets` | **list**, **inline** | One line per target that opens its steppers; all steppers on the screen. |
-| `supplements.editor` | **keypad**, **save**, **auto** | Every nutrient on the app's own number pad; a page saved from the header; the same page saved as it is filled in. |
 
 **Implementation notes**
-- A form with typed fields gets its own screen, not a bottom sheet. With the on-screen keyboard open,
-  iOS shifts the page under a sheet, which looks jumpy however the sheet is placed. Its main action
-  does not depend on the keyboard being closed.
+- A form with typed fields gets its own screen, not a bottom sheet: with the on-screen keyboard open,
+  iOS shifts the page under a sheet, which looks jumpy however the sheet is placed. Supplements
+  (`/nutrition/supplements/$id`) and habits (`/habits/edit/$id`) have no save button: `useAutosave`
+  saves shortly after a change and on leaving, and only while the form is valid. Picked over a page
+  saved from the header and a screen with the app's own number pad.
 - Sheets are for quick picks and steppers. For the few fields they have, `Sheet` keeps its content
   above the keyboard (`useKeyboardArea`), and a tap outside hides the keyboard before it closes the
-  sheet. The habit form is still a sheet, with `SheetActions`; it moves to a screen once a
-  `supplements.editor` variant is picked.
+  sheet.
 - `shared/nutrition/nutrients.ts` defines every nutrient (label, unit, limits). A new one is an entry
   there, its amount in the zod schemas, a default target and two metrics.
 - Taking a supplement is an entry of the `supplement` tracker; the `meal` tracker includes it in the
@@ -1206,4 +1206,4 @@ The habit stats DTO carries each habit's color and icon.
 | 2026-11-29 | Design picks: sync state icon, home Overview icon, stats period on top, habits tile count, habits day pager, score tile number. Habits get a color and an icon; the habits screen groups habits into today / this week / done and hides the rest. |
 | 2026-11-29 | Screen review options (iteration 16): feature colors, focus timeline, week gains/tiles, compact stats, habit matrix, day summary, workouts plan; the original screens stay as the default options. |
 | 2026-12-29 | Every nutrition target can be switched off; new targets start on. Unknown amounts stay blank, and totals that miss some are marked "≥". Supplements are logged in the app with one tap (meals still only through Claude). |
-| 2026-12-29 | Supplements are added and edited on their own screen. The bottom sheet was unstable with the iOS keyboard open; the long form with every nutrient as a text field was dropped. |
+| 2026-12-29 | Supplements and habits are added and edited on their own screens, saved as they are filled in. The bottom sheet was unstable with the iOS keyboard open. |

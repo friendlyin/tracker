@@ -31,6 +31,7 @@ import { Route as WorkoutsIndexRouteImport } from './routes/workouts/index'
 import { Route as WorkoutsNewRouteImport } from './routes/workouts/new'
 import { Route as WorkoutsSettingsRouteImport } from './routes/workouts/settings'
 import { Route as WorkoutsStatsRouteImport } from './routes/workouts/stats'
+import { Route as HabitsEditIdRouteImport } from './routes/habits/edit.$id'
 import { Route as NutritionSupplementsIndexRouteImport } from './routes/nutrition/supplements/index'
 import { Route as NutritionSupplementsIdRouteImport } from './routes/nutrition/supplements/$id'
 import { Route as WorkoutsEditExerciseIdRouteImport } from './routes/workouts/edit.$exerciseId'
@@ -149,6 +150,11 @@ const WorkoutsStatsRoute = WorkoutsStatsRouteImport.update({
   path: '/workouts/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HabitsEditIdRoute = HabitsEditIdRouteImport.update({
+  id: '/habits/edit/$id',
+  path: '/habits/edit/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NutritionSupplementsIndexRoute =
   NutritionSupplementsIndexRouteImport.update({
     id: '/nutrition/supplements/',
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/score/': typeof ScoreIndexRoute
   '/water/': typeof WaterIndexRoute
   '/workouts/': typeof WorkoutsIndexRoute
+  '/habits/edit/$id': typeof HabitsEditIdRoute
   '/nutrition/supplements/$id': typeof NutritionSupplementsIdRoute
   '/workouts/edit/$exerciseId': typeof WorkoutsEditExerciseIdRoute
   '/workouts/exercise/$exerciseId': typeof WorkoutsExerciseExerciseIdRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/score': typeof ScoreIndexRoute
   '/water': typeof WaterIndexRoute
   '/workouts': typeof WorkoutsIndexRoute
+  '/habits/edit/$id': typeof HabitsEditIdRoute
   '/nutrition/supplements/$id': typeof NutritionSupplementsIdRoute
   '/workouts/edit/$exerciseId': typeof WorkoutsEditExerciseIdRoute
   '/workouts/exercise/$exerciseId': typeof WorkoutsExerciseExerciseIdRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/score/': typeof ScoreIndexRoute
   '/water/': typeof WaterIndexRoute
   '/workouts/': typeof WorkoutsIndexRoute
+  '/habits/edit/$id': typeof HabitsEditIdRoute
   '/nutrition/supplements/$id': typeof NutritionSupplementsIdRoute
   '/workouts/edit/$exerciseId': typeof WorkoutsEditExerciseIdRoute
   '/workouts/exercise/$exerciseId': typeof WorkoutsExerciseExerciseIdRoute
@@ -308,6 +317,7 @@ export interface FileRouteTypes {
     | '/score/'
     | '/water/'
     | '/workouts/'
+    | '/habits/edit/$id'
     | '/nutrition/supplements/$id'
     | '/workouts/edit/$exerciseId'
     | '/workouts/exercise/$exerciseId'
@@ -339,6 +349,7 @@ export interface FileRouteTypes {
     | '/score'
     | '/water'
     | '/workouts'
+    | '/habits/edit/$id'
     | '/nutrition/supplements/$id'
     | '/workouts/edit/$exerciseId'
     | '/workouts/exercise/$exerciseId'
@@ -370,6 +381,7 @@ export interface FileRouteTypes {
     | '/score/'
     | '/water/'
     | '/workouts/'
+    | '/habits/edit/$id'
     | '/nutrition/supplements/$id'
     | '/workouts/edit/$exerciseId'
     | '/workouts/exercise/$exerciseId'
@@ -402,6 +414,7 @@ export interface RootRouteChildren {
   ScoreIndexRoute: typeof ScoreIndexRoute
   WaterIndexRoute: typeof WaterIndexRoute
   WorkoutsIndexRoute: typeof WorkoutsIndexRoute
+  HabitsEditIdRoute: typeof HabitsEditIdRoute
   NutritionSupplementsIdRoute: typeof NutritionSupplementsIdRoute
   WorkoutsEditExerciseIdRoute: typeof WorkoutsEditExerciseIdRoute
   WorkoutsExerciseExerciseIdRoute: typeof WorkoutsExerciseExerciseIdRoute
@@ -567,6 +580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkoutsStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/habits/edit/$id': {
+      id: '/habits/edit/$id'
+      path: '/habits/edit/$id'
+      fullPath: '/habits/edit/$id'
+      preLoaderRoute: typeof HabitsEditIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/nutrition/supplements/': {
       id: '/nutrition/supplements/'
       path: '/nutrition/supplements'
@@ -642,6 +662,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScoreIndexRoute: ScoreIndexRoute,
   WaterIndexRoute: WaterIndexRoute,
   WorkoutsIndexRoute: WorkoutsIndexRoute,
+  HabitsEditIdRoute: HabitsEditIdRoute,
   NutritionSupplementsIdRoute: NutritionSupplementsIdRoute,
   WorkoutsEditExerciseIdRoute: WorkoutsEditExerciseIdRoute,
   WorkoutsExerciseExerciseIdRoute: WorkoutsExerciseExerciseIdRoute,

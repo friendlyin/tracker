@@ -230,7 +230,7 @@ export function useCreateHabit() {
       }),
     }),
   );
-  return (v: Omit<CreateHabitInput, "id">) => m.mutate({ ...v, id: uuidv7() });
+  return (v: Omit<CreateHabitInput, "id">, id: string) => m.mutate({ ...v, id });
 }
 
 export function useUpdateHabit() {

@@ -108,3 +108,6 @@ export function HabitGlyph({
     </span>
   );
 }
+
+/** Monday to Sunday, the order of the bits in a habit's `days`. */
+export const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];

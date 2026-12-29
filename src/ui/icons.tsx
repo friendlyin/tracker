@@ -94,8 +94,3 @@ export const RefreshIcon = (p: P) => (
     <path d="M18 3.5v4h-4M6 20.5v-4h4" />
   </Svg>
 );
-export const BackspaceIcon = (p: P) => (
-  <Svg {...p}>
-    <path d="M8 6h12v12H8l-5-6zM11.5 9.5l5 5M16.5 9.5l-5 5" />
-  </Svg>
-);

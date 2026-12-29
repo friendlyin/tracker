@@ -1,9 +1,6 @@
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useEffect, useRef } from "react";
 import { cx } from "./cx";
 import { useKeyboardArea } from "./useKeyboardArea";
-
-const ActionsSlot = createContext<HTMLElement | null>(null);
 
 function hideKeyboard() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -23,7 +20,6 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardArea(open);
 
@@ -71,18 +67,10 @@ export function Sheet({
           ref={scroller}
           className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 pt-4"
         >
-          <ActionsSlot value={slot}>{children}</ActionsSlot>
+          {children}
         </div>
-        <div className={cx("shrink-0 touch-none", !keyboard && "pb-safe")}>
-          <div ref={setSlot} className="border-t border-line px-4 py-2 empty:border-0 empty:py-1" />
-        </div>
+        <div className={cx("shrink-0 touch-none", keyboard ? "h-2" : "pb-safe")} />
       </div>
     </div>
   );
-}
-
-/** The sheet's main action, always visible under its scrolling content (and above the keyboard). */
-export function SheetActions({ children }: { children: ReactNode }) {
-  const slot = use(ActionsSlot);
-  return slot && createPortal(children, slot);
 }
